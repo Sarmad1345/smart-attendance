@@ -38,13 +38,18 @@ class HandleInertiaRequests extends Middleware
     {
         [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
 
-        return array_merge(parent::share($request), [
+        return [
             ...parent::share($request),
             'name' => config('app.name'),
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
                 'user' => $request->user(),
             ],
-        ]);
+            'flash' => [
+                'success' => fn () => $request->session()->get('success'),
+                // A new device token is shown to the admin exactly once, right after it is created.
+                'deviceToken' => fn () => $request->session()->get('deviceToken'),
+            ],
+        ];
     }
 }
