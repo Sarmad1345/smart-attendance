@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\Device;
 use App\Models\OfficeNetwork;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -87,6 +88,31 @@ class CheckInTest extends TestCase
 
         $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10']);
         $this->checkIn()->assertCreated();
+    }
+
+    public function test_check_in_before_office_start_is_on_time()
+    {
+        $this->travelTo(Carbon::parse('2026-11-24 08:55', 'Asia/Karachi'));
+
+        $this->checkIn()->assertCreated()->assertJsonPath('late_minutes', 0);
+    }
+
+    public function test_check_in_after_office_start_is_late()
+    {
+        $this->travelTo(Carbon::parse('2026-11-24 09:20:40', 'Asia/Karachi'));
+
+        $this->checkIn()->assertCreated()->assertJsonPath('late_minutes', 20);
+        $this->assertSame(20, Attendance::first()->late_minutes);
+    }
+
+    public function test_grace_period_counts_as_on_time()
+    {
+        config(['attendance.grace_minutes' => 10]);
+
+        $this->assertSame(0, Attendance::lateMinutesFor(Carbon::parse('2026-11-24 09:10', 'Asia/Karachi')));
+        $this->assertSame(11, Attendance::lateMinutesFor(Carbon::parse('2026-11-24 09:11', 'Asia/Karachi')));
+        // Stored times are UTC: 04:45 UTC = 09:45 in Karachi.
+        $this->assertSame(45, Attendance::lateMinutesFor(Carbon::parse('2026-11-24 04:45', 'UTC')));
     }
 
     public function test_ssid_and_bssid_are_required()
