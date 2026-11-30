@@ -124,7 +124,7 @@ Then open **Office Wi-Fi → Add Wi-Fi**, enter the name, SSID, BSSID and public
 
 **2.2 Add an employee**
 
-In **Employees → Add employee**, enter the name, email, employee code (optional) and password. The employee logs in with this email and password to see their attendance. Only the admin can add employees.
+In **Employees → Add employee**, enter the name, email, employee code (optional) and password. The employee logs in with this email and password to see their attendance. Only the admin can add employees; there is no public sign-up.
 
 **2.3 Register a laptop (device)**
 
@@ -233,10 +233,9 @@ Do all of this before going live in the office:
 - [ ] Set `ATTENDANCE_CHECK_PUBLIC_IP=true` in `.env`
 - [ ] Build the frontend: `npm run build`
 - [ ] Run migrations: `php artisan migrate --force` (skip `db:seed` in production, or delete the test users afterwards)
-- [ ] Change the seeded admin's password, or create your own admin and delete the test one
+- [ ] Create your admin with `php artisan admin:create` (it asks for name, email and password), and delete the test admin if you ran the seeder
 - [ ] Add every office router's SSID, BSSID and public IP under **Office Wi-Fi**, and remove "Testing Wi-Fi"
 - [ ] Add each employee, register their device, and run `install.ps1` on their laptop with the production URL
-- [ ] Decide whether to close the public `/register` page (anyone can sign up right now)
 - [ ] Put the project in git and keep a backup
 
 ## 6. Troubleshooting
