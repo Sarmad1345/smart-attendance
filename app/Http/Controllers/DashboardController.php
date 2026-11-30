@@ -61,7 +61,8 @@ class DashboardController extends Controller
         $now = now($tz);
 
         $month = $user->attendances()
-            ->whereBetween('date', [$now->copy()->startOfMonth()->toDateString(), $now->copy()->endOfMonth()->toDateString()])
+            ->where('date', '>=', $now->copy()->startOfMonth()->toDateString())
+            ->where('date', '<', $now->copy()->startOfMonth()->addMonth()->toDateString())
             ->orderByDesc('date')
             ->get();
 

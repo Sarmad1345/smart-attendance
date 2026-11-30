@@ -28,7 +28,8 @@ class AttendanceController extends Controller
         $userId = $data['user_id'] ?? null;
 
         $records = Attendance::with('user:id,name,employee_code')
-            ->whereBetween('date', [$month->toDateString(), $month->endOfMonth()->toDateString()])
+            ->where('date', '>=', $month->toDateString())
+            ->where('date', '<', $month->addMonth()->toDateString())
             ->when($userId, fn ($q) => $q->where('user_id', $userId))
             ->orderByDesc('date')
             ->orderBy('check_in_at')

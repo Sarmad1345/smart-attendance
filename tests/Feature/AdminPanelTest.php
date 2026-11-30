@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\Device;
 use App\Models\OfficeNetwork;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -133,6 +134,27 @@ class AdminPanelTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame('aa:bb:cc:dd:ee:ff', OfficeNetwork::first()->bssid);
+    }
+
+    public function test_monthly_views_cover_exactly_the_whole_month()
+    {
+        $this->travelTo(Carbon::parse('2026-11-30 10:00', 'Asia/Karachi'));
+
+        $employee = $this->employee();
+        foreach (['2026-10-31', '2026-11-01', '2026-11-30', '2026-12-01'] as $date) {
+            Attendance::create(['user_id' => $employee->id, 'date' => $date, 'check_in_at' => "{$date} 04:00:00"]);
+        }
+
+        // First and last day are in, the neighbouring months are not.
+        $this->actingAs($employee)->get(route('dashboard'))->assertInertia(fn (Assert $p) => $p
+            ->where('presentDays', 2)
+            ->where('todayCheckIn', '09:00 AM'));
+
+        $this->actingAs($this->admin())
+            ->get(route('admin.attendance.index', ['month' => '2026-11']))
+            ->assertInertia(fn (Assert $p) => $p
+                ->has('records', 2)
+                ->where('summary.0.present_days', 2));
     }
 
     public function test_attendance_report_filters_by_month_and_employee()
