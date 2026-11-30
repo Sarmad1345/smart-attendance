@@ -94,14 +94,6 @@ composer run dev
 
 Open `http://localhost:8000` in the browser. `localhost:5173` is the Vite server, not the app.
 
-**1.6 Run the tests**
-
-```bash
-php artisan test
-```
-
-All tests should pass. The "deprecated" warnings come from the PHP version and are harmless.
-
 ## 2. Admin panel setup
 
 Log in with the admin account. The sidebar has four pages under **Admin**: Employees, Devices, Office Wi-Fi and Attendance.
