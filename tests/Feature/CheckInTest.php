@@ -115,6 +115,28 @@ class CheckInTest extends TestCase
         $this->assertSame(45, Attendance::lateMinutesFor(Carbon::parse('2026-11-24 04:45', 'UTC')));
     }
 
+    public function test_rate_limit_is_per_device_not_per_office()
+    {
+        [, $other] = Device::register(User::factory()->create(), 'Other laptop');
+
+        for ($i = 0; $i < 30; $i++) {
+            $this->checkIn()->assertSuccessful();
+        }
+        $this->checkIn()->assertTooManyRequests();
+
+        // Same IP address (same office connection), different laptop.
+        $this->checkIn([], $other)->assertCreated();
+    }
+
+    public function test_guessing_tokens_from_one_ip_is_limited()
+    {
+        for ($i = 0; $i < 600; $i++) {
+            $this->checkIn([], "guess-{$i}")->assertUnauthorized();
+        }
+
+        $this->checkIn([], 'guess-600')->assertTooManyRequests();
+    }
+
     public function test_ssid_and_bssid_are_required()
     {
         $this->withToken($this->token)
