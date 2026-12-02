@@ -3,9 +3,18 @@
 return [
 
     /*
-    | Office timezone. Decides which calendar day a check-in belongs to.
+    | Office timezone. Decides which calendar day a check-in belongs to
+    | and how office hours are read.
     */
     'timezone' => env('ATTENDANCE_TIMEZONE', 'Asia/Karachi'),
+
+    /*
+    | Office hours (24h, HH:MM, in the office timezone).
+    | A check-in after office_start + grace_minutes is marked late.
+    */
+    'office_start' => env('ATTENDANCE_OFFICE_START', '09:00'),
+    'office_end' => env('ATTENDANCE_OFFICE_END', '19:00'),
+    'grace_minutes' => (int) env('ATTENDANCE_GRACE_MINUTES', 15),
 
     /*
     | Also require the request to come from the office network's public IP.
