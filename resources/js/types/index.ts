@@ -20,6 +20,10 @@ export interface SharedData {
     name: string;
     quote: { message: string; author: string };
     auth: Auth;
+    flash: {
+        success: string | null;
+        deviceToken: string | null;
+    };
     ziggy: {
         location: string;
         url: string;
@@ -29,14 +33,39 @@ export interface SharedData {
     };
 }
 
+export type Role = 'admin' | 'employee';
+
 export interface User {
     id: number;
     name: string;
     email: string;
+    role: Role;
+    employee_code: string | null;
     avatar?: string;
     email_verified_at: string | null;
     created_at: string;
     updated_at: string;
+}
+
+export interface EmployeeOption {
+    id: number;
+    name: string;
+    employee_code: string | null;
+}
+
+export interface EmployeeFormData {
+    name: string;
+    email: string;
+    employee_code: string;
+    password: string;
+}
+
+export interface Paginated<T> {
+    data: T[];
+    links: { url: string | null; label: string; active: boolean }[];
+    from: number | null;
+    to: number | null;
+    total: number;
 }
 
 export type BreadcrumbItemType = BreadcrumbItem;

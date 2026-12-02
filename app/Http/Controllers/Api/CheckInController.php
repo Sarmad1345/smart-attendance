@@ -46,12 +46,14 @@ class CheckInController extends Controller
 
         if (! $attendance) {
             try {
+                $now = now();
                 $attendance = Attendance::create([
                     'user_id' => $device->user_id,
                     'date' => $today,
                     'device_id' => $device->id,
                     'office_network_id' => $network->id,
-                    'check_in_at' => now(),
+                    'check_in_at' => $now,
+                    'late_minutes' => Attendance::lateMinutesFor($now),
                     'ip_address' => $request->ip(),
                 ]);
                 $created = true;
@@ -66,6 +68,7 @@ class CheckInController extends Controller
             'employee' => $device->user->name,
             'date' => $attendance->date->toDateString(),
             'check_in_at' => $attendance->check_in_at->timezone(config('attendance.timezone'))->toDateTimeString(),
+            'late_minutes' => $attendance->late_minutes,
         ], $created ? 201 : 200);
     }
 }

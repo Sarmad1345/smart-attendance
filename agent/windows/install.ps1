@@ -1,0 +1,118 @@
+<#
+.SYNOPSIS
+    Installs the Smart Attendance check-in agent for the current Windows user.
+
+.DESCRIPTION
+    - Copies checkin.ps1 to %LOCALAPPDATA%\SmartAttendance
+    - Saves the server URL and this laptop's device token in config.json
+    - Registers the "SmartAttendance Check-in" scheduled task, which runs when
+      the laptop connects to Wi-Fi and when the user logs on.
+    No administrator rights needed. Run it again to change the URL or token.
+
+.EXAMPLE
+    .\install.ps1
+    Asks for the server URL and the device token.
+
+.EXAMPLE
+    .\install.ps1 -Local
+    Local testing: server at http://localhost:8000 (WSL), test token read from the project in WSL.
+
+.EXAMPLE
+    .\install.ps1 -ServerUrl https://attendance.example.com -Token <device-token>
+#>
+param(
+    [string]$ServerUrl,
+    [string]$Token,
+    [switch]$Local,
+    [switch]$NoRun
+)
+
+$ErrorActionPreference = 'Stop'
+
+$TaskName = 'SmartAttendance Check-in'
+$AppDir   = Join-Path $env:LOCALAPPDATA 'SmartAttendance'
+$Script   = Join-Path $AppDir 'checkin.ps1'
+$Config   = Join-Path $AppDir 'config.json'
+
+# 0. Server URL and token: from parameters, -Local, or asked
+if ($Local) {
+    if (-not $ServerUrl) { $ServerUrl = 'http://localhost:8000' }
+    if (-not $Token) {
+        try {
+            $Token = (wsl -e bash -lc 'cat ~/projects/smart-attendance/storage/app/private/test-device-token.txt' 2>$null | Out-String).Trim()
+        } catch { $Token = '' }
+        if ($Token) { Write-Host 'Using the test device token from the WSL project.' }
+    }
+}
+while (-not $ServerUrl) { $ServerUrl = (Read-Host 'Server URL (e.g. https://attendance.example.com)').Trim() }
+while (-not $Token)     { $Token     = (Read-Host 'Device token (from Admin > Devices)').Trim() }
+
+$ServerUrl = $ServerUrl.TrimEnd('/')
+if ($ServerUrl -notmatch '^https?://') { throw 'ServerUrl must start with http:// or https://' }
+if ($ServerUrl -match '^http://' -and $ServerUrl -notmatch '^http://(localhost|127\.0\.0\.1)(:|$)') {
+    Write-Warning 'The server URL is not HTTPS, so the device token is sent unencrypted. Use https:// in production.'
+}
+
+# 1. Files
+New-Item -ItemType Directory -Path $AppDir -Force | Out-Null
+Copy-Item -Path (Join-Path $PSScriptRoot 'checkin.ps1') -Destination $Script -Force
+@{ serverUrl = $ServerUrl; token = $Token } | ConvertTo-Json | Set-Content -Path $Config -Encoding UTF8
+Remove-Item -Path (Join-Path $AppDir 'last-checkin.txt') -ErrorAction SilentlyContinue
+
+$user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+
+# Only this user (and SYSTEM/admins) may read the token.
+icacls $AppDir /inheritance:r /grant:r "${user}:(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+
+# 2. Scheduled task
+$taskArgs = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File &quot;$Script&quot;"
+
+function New-EventTriggerXml([string]$Log, [int]$EventId) {
+    $query = "<QueryList><Query Id=`"0`" Path=`"$Log`"><Select Path=`"$Log`">*[System[(EventID=$EventId)]]</Select></Query></QueryList>"
+    $escaped = [System.Security.SecurityElement]::Escape($query)
+    return "<EventTrigger><Enabled>true</Enabled><Subscription>$escaped</Subscription><Delay>PT10S</Delay></EventTrigger>"
+}
+
+$taskXml = @"
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>Checks in to Smart Attendance when this laptop connects to the office Wi-Fi.</Description>
+  </RegistrationInfo>
+  <Triggers>
+    <LogonTrigger><Enabled>true</Enabled><UserId>$user</UserId><Delay>PT30S</Delay></LogonTrigger>
+    $(New-EventTriggerXml 'Microsoft-Windows-WLAN-AutoConfig/Operational' 8001)
+    $(New-EventTriggerXml 'Microsoft-Windows-NetworkProfile/Operational' 10000)
+  </Triggers>
+  <Principals>
+    <Principal id="Author"><UserId>$user</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <ExecutionTimeLimit>PT5M</ExecutionTimeLimit>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>powershell.exe</Command>
+      <Arguments>$taskArgs</Arguments>
+    </Exec>
+  </Actions>
+</Task>
+"@
+
+Register-ScheduledTask -TaskName $TaskName -Xml $taskXml -Force | Out-Null
+Write-Host "Installed. Task '$TaskName' runs on Wi-Fi connect and at logon for $user."
+Write-Host "Log file: $(Join-Path $AppDir 'checkin.log')"
+
+# 3. First check-in right away
+if (-not $NoRun) {
+    Write-Host 'Running a first check-in now...'
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Script
+}
+Write-Host "`nCheck any time with: .\status.ps1"

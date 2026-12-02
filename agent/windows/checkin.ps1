@@ -1,0 +1,127 @@
+<#
+.SYNOPSIS
+    Smart Attendance check-in agent for Windows laptops.
+
+.DESCRIPTION
+    Reads the Wi-Fi the laptop is connected to (SSID + BSSID) and sends it to the
+    Smart Attendance server together with this laptop's secret device token.
+    The server decides whether this is an office network and records the check-in.
+
+    Normally started by the "SmartAttendance Check-in" scheduled task (see install.ps1)
+    when the laptop connects to a network or the user logs on.
+
+    Config:  %LOCALAPPDATA%\SmartAttendance\config.json   { "serverUrl": "...", "token": "..." }
+    Log:     %LOCALAPPDATA%\SmartAttendance\checkin.log
+
+.PARAMETER ConfigPath
+    Use a different config file (handy for testing).
+
+.PARAMETER Force
+    Call the server even if this laptop already checked in today.
+#>
+param(
+    [string]$ConfigPath = (Join-Path $env:LOCALAPPDATA 'SmartAttendance\config.json'),
+    [switch]$Force
+)
+
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$AppDir    = Split-Path -Parent $ConfigPath
+$LogPath   = Join-Path $AppDir 'checkin.log'
+$StatePath = Join-Path $AppDir 'last-checkin.txt'
+
+$MaxAttempts  = 6    # Wi-Fi/DNS may need a moment right after connecting
+$RetrySeconds = 10
+
+function Write-Log([string]$Message) {
+    $line = '{0}  {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message
+    Write-Output $line
+    try {
+        if (-not (Test-Path $AppDir)) { New-Item -ItemType Directory -Path $AppDir | Out-Null }
+        Add-Content -Path $LogPath -Value $line -Encoding UTF8
+        # Keep the log small.
+        $lines = Get-Content -Path $LogPath -Encoding UTF8
+        if ($lines.Count -gt 500) { $lines | Select-Object -Last 300 | Set-Content -Path $LogPath -Encoding UTF8 }
+    } catch { }
+}
+
+function Get-CurrentWifi {
+    # Returns @{ Ssid; Bssid } for the connected Wi-Fi, or $null.
+    # Note: netsh output is in the Windows display language; this parser expects English labels.
+    $output = netsh wlan show interfaces 2>&1 | Out-String
+
+    if ($output -match 'location permission') {
+        throw 'Windows blocked Wi-Fi details. Turn on Settings > Privacy & security > Location > "Let desktop apps access your location".'
+    }
+
+    $state = [regex]::Match($output, '(?m)^\s*State\s*:\s*(.+?)\s*$').Groups[1].Value
+    if ($state -ne 'connected') { return $null }
+
+    $ssid  = [regex]::Match($output, '(?m)^\s*SSID\s*:\s*(.+?)\s*$').Groups[1].Value
+    $bssid = [regex]::Match($output, '(?m)^\s*(?:AP )?BSSID\s*:\s*(.+?)\s*$').Groups[1].Value
+
+    if (-not $ssid -or -not $bssid) { return $null }
+    return @{ Ssid = $ssid; Bssid = $bssid.ToLower() }
+}
+
+function Send-CheckIn($Config, $Wifi) {
+    # Returns @{ Status = <int>; Body = <string> }
+    $uri = $Config.serverUrl.TrimEnd('/') + '/api/attendance/check-in'
+    $headers = @{ Authorization = 'Bearer ' + $Config.token; Accept = 'application/json' }
+    $body = @{ ssid = $Wifi.Ssid; bssid = $Wifi.Bssid }
+
+    try {
+        $response = Invoke-WebRequest -Uri $uri -Method Post -Headers $headers -Body $body -UseBasicParsing -TimeoutSec 20
+        return @{ Status = [int]$response.StatusCode; Body = $response.Content }
+    } catch [System.Net.WebException] {
+        $resp = $_.Exception.Response
+        if ($null -eq $resp) { return @{ Status = 0; Body = $_.Exception.Message } } # no network / server down
+        $reader = New-Object System.IO.StreamReader($resp.GetResponseStream())
+        return @{ Status = [int]$resp.StatusCode; Body = $reader.ReadToEnd() }
+    }
+}
+
+# ---------------------------------------------------------------------------
+
+try {
+    if (-not (Test-Path $ConfigPath)) { throw "Config not found: $ConfigPath (run install.ps1 first)" }
+    $config = Get-Content -Path $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if (-not $config.serverUrl -or -not $config.token) { throw 'config.json needs "serverUrl" and "token".' }
+
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    if (-not $Force -and (Test-Path $StatePath) -and ((Get-Content $StatePath -Raw).Trim() -eq $today)) {
+        Write-Log 'Already checked in today, nothing to do.'
+        exit 0
+    }
+
+    for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
+        $wifi = Get-CurrentWifi
+        if ($null -eq $wifi) {
+            Write-Log "Not connected to Wi-Fi (attempt $attempt/$MaxAttempts)."
+        } else {
+            $result = Send-CheckIn $config $wifi
+            $summary = "Wi-Fi '$($wifi.Ssid)' ($($wifi.Bssid)) -> HTTP $($result.Status) $($result.Body)"
+
+            switch ($result.Status) {
+                { $_ -in 200, 201 } {
+                    Write-Log "Checked in. $summary"
+                    Set-Content -Path $StatePath -Value $today -Encoding UTF8
+                    exit 0
+                }
+                401 { Write-Log "Device token rejected. Ask the admin for a new token. $summary"; exit 2 }
+                403 { Write-Log "Not an office network, no check-in. $summary"; exit 0 }
+                422 { Write-Log "Server rejected the request. $summary"; exit 3 }
+                default { Write-Log "Server not reachable yet (attempt $attempt/$MaxAttempts). $summary" }
+            }
+        }
+
+        if ($attempt -lt $MaxAttempts) { Start-Sleep -Seconds $RetrySeconds }
+    }
+
+    Write-Log 'Gave up for now; will try again on the next network connect or logon.'
+    exit 1
+} catch {
+    Write-Log "Error: $($_.Exception.Message)"
+    exit 1
+}
