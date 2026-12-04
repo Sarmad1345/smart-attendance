@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AttendanceController;
+use App\Http\Controllers\Admin\CheckInLogController;
 use App\Http\Controllers\Admin\DeviceController;
 use App\Http\Controllers\Admin\EmployeeController;
 use App\Http\Controllers\Admin\OfficeNetworkController;
@@ -27,6 +28,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('networks', OfficeNetworkController::class)->only(['index', 'store', 'update', 'destroy']);
 
         Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
+
+        Route::get('logs', [CheckInLogController::class, 'index'])->name('logs.index');
     });
 });
 
