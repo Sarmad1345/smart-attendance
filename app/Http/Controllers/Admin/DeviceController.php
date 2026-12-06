@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\Device;
+use App\Models\DeviceEnrollment;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,6 +33,7 @@ class DeviceController extends Controller
                     'last_seen' => $d->last_seen_at?->timezone($tz)->format('d M Y, h:i A'),
                 ]),
             'employees' => User::where('role', Role::Employee)->orderBy('name')->get(['id', 'name', 'employee_code']),
+            'enrollTtlMinutes' => (int) config('attendance.enroll_ttl_minutes', 15),
         ]);
     }
 
@@ -67,6 +69,16 @@ class DeviceController extends Controller
         return back()
             ->with('success', "New token for {$device->name}. The old token no longer works.")
             ->with('deviceToken', $token);
+    }
+
+    public function enrollment(Device $device): RedirectResponse
+    {
+        $enrollment = DeviceEnrollment::newCodeFor($device);
+        $command = 'irm '.rtrim((string) config('app.url'), '/').'/enroll/'.$enrollment->code.' | iex';
+
+        return back()
+            ->with('success', 'Install command ready. It expires in '.config('attendance.enroll_ttl_minutes').' minutes.')
+            ->with('installCommand', $command);
     }
 
     public function destroy(Device $device): RedirectResponse

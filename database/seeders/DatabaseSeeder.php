@@ -53,7 +53,7 @@ class DatabaseSeeder extends Seeder
         if (! $employee->devices()->exists()) {
             [, $plainToken] = Device::register($employee, 'Test Laptop');
             Storage::disk('local')->put('test-device-token.txt', $plainToken);
-            $this->command?->info('Test device token saved to storage/app/private/test-device-token.txt');
+            $this->command?->info('Test de7vice token saved to storage/app/private/test-device-token.txt');
         }
     }
 }

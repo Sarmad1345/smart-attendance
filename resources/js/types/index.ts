@@ -23,6 +23,7 @@ export interface SharedData {
     flash: {
         success: string | null;
         deviceToken: string | null;
+        installCommand: string | null;
     };
     ziggy: {
         location: string;

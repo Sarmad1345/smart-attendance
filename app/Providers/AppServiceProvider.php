@@ -29,5 +29,8 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(30)->by('device:'.Device::hashToken((string) $request->bearerToken())),
             Limit::perMinute(600)->by('ip:'.$request->ip()),
         ]);
+
+        RateLimiter::for('enroll-script', fn (Request $request) => Limit::perMinute(30)->by('ip:'.$request->ip()));
+        RateLimiter::for('enroll-exchange', fn (Request $request) => Limit::perMinute(10)->by('ip:'.$request->ip()));
     }
 }
