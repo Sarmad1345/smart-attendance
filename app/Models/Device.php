@@ -67,4 +67,9 @@ class Device extends Model
     {
         return $this->hasMany(Attendance::class);
     }
+
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(DeviceEnrollment::class);
+    }
 }
