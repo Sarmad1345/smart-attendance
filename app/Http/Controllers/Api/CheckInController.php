@@ -4,23 +4,35 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
+use App\Models\CheckInLog;
 use App\Models\Device;
 use App\Models\OfficeNetwork;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class CheckInController extends Controller
 {
     public function __invoke(Request $request): JsonResponse
     {
-        $data = $request->validate([
+        /** @var Device $device */
+        $device = $request->attributes->get('device');
+
+        $validator = Validator::make($request->all(), [
             'ssid' => ['required', 'string', 'max:64'],
             'bssid' => ['required', 'string', 'max:17'],
         ]);
 
-        /** @var Device $device */
-        $device = $request->attributes->get('device');
+        if ($validator->fails()) {
+            $this->log($device, $request, 422, CheckInLog::VALIDATION_ERROR, $validator->errors()->first());
+
+            throw new ValidationException($validator);
+        }
+
+        $data = $validator->validated();
 
         $network = OfficeNetwork::active()
             ->where('ssid', $data['ssid'])
@@ -28,10 +40,14 @@ class CheckInController extends Controller
             ->first();
 
         if (! $network) {
+            $this->log($device, $request, 403, CheckInLog::NOT_OFFICE_NETWORK, 'Not connected to an office network.');
+
             return response()->json(['message' => 'Not connected to an office network.'], 403);
         }
 
         if (config('attendance.check_public_ip') && $network->public_ip && $network->public_ip !== $request->ip()) {
+            $this->log($device, $request, 403, CheckInLog::WRONG_IP, 'Request did not come from the office network.');
+
             return response()->json(['message' => 'Request did not come from the office network.'], 403);
         }
 
@@ -63,6 +79,14 @@ class CheckInController extends Controller
             }
         }
 
+        $this->log(
+            $device,
+            $request,
+            $created ? 201 : 200,
+            $created ? CheckInLog::SUCCESS : CheckInLog::ALREADY,
+            $created ? 'Checked in.' : 'Already checked in today.',
+        );
+
         return response()->json([
             'message' => $created ? 'Checked in.' : 'Already checked in today.',
             'employee' => $device->user->name,
@@ -70,5 +94,20 @@ class CheckInController extends Controller
             'check_in_at' => $attendance->check_in_at->timezone(config('attendance.timezone'))->toDateTimeString(),
             'late_minutes' => $attendance->late_minutes,
         ], $created ? 201 : 200);
+    }
+
+    /** Record one attempt so the admin can see it on the Logs page. */
+    private function log(Device $device, Request $request, int $status, string $result, ?string $message): void
+    {
+        CheckInLog::record([
+            'user_id' => $device->user_id,
+            'device_id' => $device->id,
+            'ssid' => Str::limit((string) $request->input('ssid'), 64, ''),
+            'bssid' => Str::limit((string) $request->input('bssid'), 64, ''),
+            'ip_address' => $request->ip(),
+            'status' => $status,
+            'result' => $result,
+            'message' => $message,
+        ]);
     }
 }

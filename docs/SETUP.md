@@ -131,6 +131,7 @@ The database stores only a SHA-256 hash of the token, never the token itself.
 
 | Button | What it does |
 | --- | --- |
+| Terminal (Install command) | Create a single-use, 15-minute `irm .../enroll/CODE \| iex` command for the laptop |
 | Power | Disable or enable the device (a disabled laptop cannot check in) |
 | 🔑 New token | Create a new token; the old one stops working immediately |
 | Delete | Remove the device |
@@ -143,18 +144,27 @@ Do this once on each employee's laptop, **signed in to that employee's Windows a
 
 Settings → Privacy & security → Location → turn on **Let desktop apps access your location**. Without it, Windows 11 hides the Wi-Fi SSID and BSSID.
 
-**3.2 Install**
+**3.2 Install (one-line command)**
 
-Copy the `agent/windows` folder to the laptop, open **Windows PowerShell** in that folder and run:
+1. In the admin panel under **Devices**, click the **Install command** (`>_`) button on that laptop's row and copy the command.
+2. On the employee's laptop, open **Windows PowerShell**, paste the command, and press Enter:
+
+```powershell
+irm https://<server>/enroll/<CODE> | iex
+```
+
+The command works once and expires after 15 minutes (`ATTENDANCE_ENROLL_TTL_MINUTES`). It automatically exchanges the code for a fresh device token, downloads `checkin.ps1` and `install.ps1`, saves `config.json`, registers the scheduled task, and runs a first check-in.
+
+The output should end with `Checked in.` (on office Wi-Fi) or `Not an office network` (on any other Wi-Fi).
+
+**Manual fallback** (if needed instead of the one-liner): copy the `agent/windows` folder to the laptop, open **Windows PowerShell** in that folder and run:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass -Force
 .\install.ps1
 ```
 
-The installer asks for the **server URL** and the **device token**; paste them and press Enter. The first line only allows scripts in this PowerShell window and changes nothing permanently.
-
-The output should end with `Checked in.` (on office Wi-Fi) or `Not an office network` (on any other Wi-Fi).
+The installer asks for the **server URL** and the **device token** (from **New token**); paste them and press Enter. The first line only allows scripts in this PowerShell window and changes nothing permanently.
 
 **Local testing** (server in WSL on the same laptop, test token from the seeder):
 
@@ -202,6 +212,7 @@ The office runs 9:00 AM to 7:00 PM, and a check-in up to 9:15 AM counts as on ti
 | `ATTENDANCE_OFFICE_END` | `19:00` | Office end time (only shown on screen for now) |
 | `ATTENDANCE_GRACE_MINUTES` | `15` | Minutes after start that still count as on time |
 | `ATTENDANCE_CHECK_PUBLIC_IP` | `false` | When `true`, the request must come from the office public IP |
+| `ATTENDANCE_ENROLL_TTL_MINUTES` | `15` | How long a one-line install command stays valid (in minutes) |
 
 **How late is counted:** up to 9:15 is On time. After 9:15 it is Late, counted from 9:00 (9:40 = 40m late). Late minutes are saved at check-in, so changing office hours later does not change old records.
 
@@ -227,7 +238,7 @@ Do all of this before going live in the office:
 - [ ] Run migrations: `php artisan migrate --force` (skip `db:seed` in production, or delete the test users afterwards)
 - [ ] Create your admin with `php artisan admin:create` (it asks for name, email and password), and delete the test admin if you ran the seeder
 - [ ] Add every office router's SSID, BSSID and public IP under **Office Wi-Fi**, and remove "Testing Wi-Fi"
-- [ ] Add each employee, register their device, and run `install.ps1` on their laptop with the production URL
+- [ ] Add each employee, register their device, and run its one-line **Install command** (from **Devices**) on their laptop
 - [ ] Put the project in git and keep a backup
 
 ## 6. Troubleshooting
