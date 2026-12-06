@@ -23,4 +23,9 @@ return [
     */
     'check_public_ip' => (bool) env('ATTENDANCE_CHECK_PUBLIC_IP', false),
 
+    /*
+    | How long a one-line device enrollment code remains valid (in minutes).
+    */
+    'enroll_ttl_minutes' => (int) env('ATTENDANCE_ENROLL_TTL_MINUTES', 15),
+
 ];

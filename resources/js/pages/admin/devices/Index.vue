@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem, type EmployeeOption, type SharedData } from '@/types';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { Copy, KeyRound, Plus, Power, Trash2 } from 'lucide-vue-next';
+import { Copy, KeyRound, Plus, Power, Terminal, Trash2 } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 
 interface DeviceRow {
@@ -24,6 +24,7 @@ interface DeviceRow {
 defineProps<{
     devices: DeviceRow[];
     employees: EmployeeOption[];
+    enrollTtlMinutes: number;
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Devices', href: route('admin.devices.index') }];
@@ -41,24 +42,36 @@ const submit = () =>
         },
     });
 
-// Token: shown once after create / regenerate
+// One-time flash dialogs (device token & install command)
 const token = ref<string | null>(null);
-const copied = ref(false);
-watch(
-    () => page.props.flash?.deviceToken,
-    (value) => {
-        if (value) {
-            token.value = value;
-            copied.value = false;
-        }
-    },
-    { immediate: true },
-);
-const copyToken = async () => {
-    if (!token.value) return;
-    await navigator.clipboard.writeText(token.value);
-    copied.value = true;
+const tokenCopied = ref(false);
+const installCommand = ref<string | null>(null);
+const commandCopied = ref(false);
+
+const bindFlashOnce = (getter: () => string | null | undefined, target: typeof token, copiedFlag: typeof tokenCopied) => {
+    watch(
+        getter,
+        (value) => {
+            if (value) {
+                target.value = value;
+                copiedFlag.value = false;
+            }
+        },
+        { immediate: true },
+    );
 };
+
+bindFlashOnce(() => page.props.flash?.deviceToken, token, tokenCopied);
+bindFlashOnce(() => page.props.flash?.installCommand, installCommand, commandCopied);
+
+const copyValue = async (value: string | null, copiedFlag: typeof tokenCopied) => {
+    if (!value) return;
+    await navigator.clipboard.writeText(value);
+    copiedFlag.value = true;
+};
+
+const generateInstallCommand = (device: DeviceRow) =>
+    router.post(route('admin.devices.enrollment', device.id), {}, { preserveScroll: true });
 
 const toggle = (device: DeviceRow) =>
     router.patch(route('admin.devices.update', device.id), { is_active: !device.is_active }, { preserveScroll: true });
@@ -119,6 +132,15 @@ const destroy = (device: DeviceRow) => {
                                         @click="toggle(device)"
                                     >
                                         <Power class="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        title="Install command"
+                                        :aria-label="`Install command for ${device.name}`"
+                                        @click="generateInstallCommand(device)"
+                                    >
+                                        <Terminal class="h-4 w-4" />
                                     </Button>
                                     <Button variant="ghost" size="icon" title="New token" :aria-label="`New token for ${device.name}`" @click="regenerate(device)">
                                         <KeyRound class="h-4 w-4" />
@@ -182,8 +204,27 @@ const destroy = (device: DeviceRow) => {
                 </DialogHeader>
                 <code class="block break-all rounded-md border bg-muted px-3 py-2 font-mono text-sm">{{ token }}</code>
                 <DialogFooter>
-                    <Button variant="secondary" @click="copyToken"><Copy class="h-4 w-4" /> {{ copied ? 'Copied' : 'Copy' }}</Button>
+                    <Button variant="secondary" @click="copyValue(token, tokenCopied)"><Copy class="h-4 w-4" /> {{ tokenCopied ? 'Copied' : 'Copy' }}</Button>
                     <Button @click="token = null">Done</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <!-- One-line install command, shown once -->
+        <Dialog :open="!!installCommand" @update:open="(open: boolean) => !open && (installCommand = null)">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Install command</DialogTitle>
+                    <DialogDescription>
+                        Runs on the employee's laptop in Windows PowerShell. Expires in {{ enrollTtlMinutes }} minutes, works once.
+                    </DialogDescription>
+                </DialogHeader>
+                <code class="block break-all rounded-md border bg-muted px-3 py-2 font-mono text-sm">{{ installCommand }}</code>
+                <DialogFooter>
+                    <Button variant="secondary" @click="copyValue(installCommand, commandCopied)">
+                        <Copy class="h-4 w-4" /> {{ commandCopied ? 'Copied' : 'Copy' }}
+                    </Button>
+                    <Button @click="installCommand = null">Done</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
