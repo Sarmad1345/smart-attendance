@@ -70,8 +70,7 @@ const copyValue = async (value: string | null, copiedFlag: typeof tokenCopied) =
     copiedFlag.value = true;
 };
 
-const generateInstallCommand = (device: DeviceRow) =>
-    router.post(route('admin.devices.enrollment', device.id), {}, { preserveScroll: true });
+const generateInstallCommand = (device: DeviceRow) => router.post(route('admin.devices.enrollment', device.id), {}, { preserveScroll: true });
 
 const toggle = (device: DeviceRow) =>
     router.patch(route('admin.devices.update', device.id), { is_active: !device.is_active }, { preserveScroll: true });
@@ -142,7 +141,13 @@ const destroy = (device: DeviceRow) => {
                                     >
                                         <Terminal class="h-4 w-4" />
                                     </Button>
-                                    <Button variant="ghost" size="icon" title="New token" :aria-label="`New token for ${device.name}`" @click="regenerate(device)">
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        title="New token"
+                                        :aria-label="`New token for ${device.name}`"
+                                        @click="regenerate(device)"
+                                    >
                                         <KeyRound class="h-4 w-4" />
                                     </Button>
                                     <Button variant="ghost" size="icon" title="Remove" :aria-label="`Remove ${device.name}`" @click="destroy(device)">
@@ -204,7 +209,9 @@ const destroy = (device: DeviceRow) => {
                 </DialogHeader>
                 <code class="block break-all rounded-md border bg-muted px-3 py-2 font-mono text-sm">{{ token }}</code>
                 <DialogFooter>
-                    <Button variant="secondary" @click="copyValue(token, tokenCopied)"><Copy class="h-4 w-4" /> {{ tokenCopied ? 'Copied' : 'Copy' }}</Button>
+                    <Button variant="secondary" @click="copyValue(token, tokenCopied)"
+                        ><Copy class="h-4 w-4" /> {{ tokenCopied ? 'Copied' : 'Copy' }}</Button
+                    >
                     <Button @click="token = null">Done</Button>
                 </DialogFooter>
             </DialogContent>

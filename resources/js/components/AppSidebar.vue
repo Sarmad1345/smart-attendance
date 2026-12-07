@@ -4,14 +4,17 @@ import NavUser from '@/components/NavUser.vue';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { CalendarCheck, Laptop, LayoutGrid, ScrollText, Users, Wifi } from 'lucide-vue-next';
+import { BookOpen, CalendarCheck, Laptop, LayoutGrid, ScrollText, Users, Wifi } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from './AppLogo.vue';
 
 const page = usePage<SharedData>();
 const isAdmin = computed(() => page.props.auth.user?.role === 'admin');
 
-const mainNavItems: NavItem[] = [{ title: 'Dashboard', href: route('dashboard'), icon: LayoutGrid }];
+const mainNavItems: NavItem[] = [
+    { title: 'Dashboard', href: route('dashboard'), icon: LayoutGrid },
+    { title: 'Setup Docs', href: route('docs'), icon: BookOpen },
+];
 
 const adminNavItems = computed<NavItem[]>(() =>
     isAdmin.value

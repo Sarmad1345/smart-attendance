@@ -110,7 +110,52 @@ Register-ScheduledTask -TaskName $TaskName -Xml $taskXml -Force | Out-Null
 Write-Host "Installed. Task '$TaskName' runs on Wi-Fi connect and at logon for $user."
 Write-Host "Log file: $(Join-Path $AppDir 'checkin.log')"
 
-# 3. First check-in right away
+# 3. Check Windows Location permission (needed by Windows 11 to read Wi-Fi SSID/BSSID)
+function Test-WifiLocationPermission {
+    $out = netsh wlan show interfaces 2>&1 | Out-String
+    if ($out -match 'location permission') { return $false }
+
+    foreach ($regPath in @(
+        'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location',
+        'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location\NonPackaged'
+    )) {
+        try {
+            $val = (Get-ItemProperty -Path $regPath -Name 'Value' -ErrorAction Stop).Value
+            if ($val -eq 'Deny') { return $false }
+        } catch { }
+    }
+    return $true
+}
+
+if (-not (Test-WifiLocationPermission)) {
+    Write-Host ''
+    Write-Host 'Windows Location permission is currently OFF.' -ForegroundColor Yellow
+    Write-Host 'Smart Attendance does NOT track your GPS location -- Windows only requires Location access so the agent can read your office Wi-Fi SSID and BSSID.' -ForegroundColor Gray
+
+    if (-not $NoRun -and [Environment]::UserInteractive) {
+        $choice = (Read-Host 'Open Windows Location Settings now so you can turn it on? [Y/n]').Trim()
+        if ($choice -eq '' -or $choice -match '^[Yy]') {
+            try {
+                Start-Process 'ms-settings:privacy-location'
+                Read-Host 'Turn ON "Location services" and "Let desktop apps access your location", then press Enter to continue' | Out-Null
+            } catch {
+                Write-Host 'Please open Settings > Privacy & security > Location and turn on "Let desktop apps access your location".' -ForegroundColor Yellow
+            }
+        }
+    } else {
+        Write-Host 'Enable Settings > Privacy & security > Location > "Let desktop apps access your location".' -ForegroundColor Yellow
+    }
+
+    if (Test-WifiLocationPermission) {
+        Write-Host 'Location permission: OK' -ForegroundColor Green
+    } else {
+        Write-Host 'Location permission still appears OFF; check-in will wait until you turn it on.' -ForegroundColor Yellow
+    }
+} else {
+    Write-Host 'Location permission: OK' -ForegroundColor Green
+}
+
+# 4. First check-in right away
 if (-not $NoRun) {
     Write-Host 'Running a first check-in now...'
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Script

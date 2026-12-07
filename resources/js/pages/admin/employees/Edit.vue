@@ -30,7 +30,7 @@ const submit = () => form.put(route('admin.employees.update', props.employee.id)
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="p-4">
             <Heading :title="`Edit ${employee.name}`" />
-            <EmployeeForm :form="form" submit-label="Save changes" password-optional @submit="submit" />
+            <EmployeeForm v-model:form="form" submit-label="Save changes" password-optional @submit="submit" />
         </div>
     </AppLayout>
 </template>
