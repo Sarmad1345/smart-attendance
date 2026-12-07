@@ -45,7 +45,9 @@ const highlights = computed(() => [
 
         <main class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-4 py-10 md:px-6 md:py-16">
             <!-- Hero Section -->
-            <section class="rounded-2xl border border-sidebar-border/70 bg-gradient-to-br from-muted/60 via-background to-muted/30 p-6 sm:p-10 dark:border-sidebar-border">
+            <section
+                class="rounded-2xl border border-sidebar-border/70 bg-gradient-to-br from-muted/60 via-background to-muted/30 p-6 dark:border-sidebar-border sm:p-10"
+            >
                 <div class="max-w-2xl space-y-5">
                     <div class="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs font-medium text-muted-foreground">
                         <ShieldCheck class="h-3.5 w-3.5 text-primary" />
@@ -57,7 +59,8 @@ const highlights = computed(() => [
                     </h1>
 
                     <p class="text-base text-muted-foreground">
-                        Smart Attendance verifies your office Wi-Fi connection in the background—no daily forms, no manual punch cards, and no GPS tracking.
+                        Smart Attendance verifies your office Wi-Fi connection in the background—no daily forms, no manual punch cards, and no GPS
+                        tracking.
                     </p>
 
                     <div class="flex flex-wrap items-center gap-3 pt-1">

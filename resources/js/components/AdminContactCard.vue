@@ -24,16 +24,11 @@ const hasDirectChannel = computed(() => Boolean(props.contact.email || props.con
 </script>
 
 <template>
-    <div
-        class="rounded-xl border border-sidebar-border/70 bg-muted/40 dark:border-sidebar-border"
-        :class="compact ? 'p-3.5 text-xs' : 'p-4 text-sm'"
-    >
+    <div class="rounded-xl border border-sidebar-border/70 bg-muted/40 dark:border-sidebar-border" :class="compact ? 'p-3.5 text-xs' : 'p-4 text-sm'">
         <div class="flex items-start gap-2.5">
             <UserCheck class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <div class="min-w-0 flex-1 space-y-1.5">
-                <p class="font-medium text-foreground">
-                    Need an account or install command? Contact {{ contact.name ?? 'your Admin' }}
-                </p>
+                <p class="font-medium text-foreground">Need an account or install command? Contact {{ contact.name ?? 'your Admin' }}</p>
 
                 <p v-if="contact.note" class="text-muted-foreground">{{ contact.note }}</p>
 

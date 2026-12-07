@@ -8,20 +8,7 @@ import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type AdminContact, type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/vue3';
-import {
-    Activity,
-    AlertCircle,
-    BookOpen,
-    Check,
-    CheckCircle2,
-    Clock,
-    Copy,
-    Laptop,
-    LogIn,
-    MapPin,
-    ShieldCheck,
-    Terminal,
-} from 'lucide-vue-next';
+import { Activity, AlertCircle, BookOpen, Check, CheckCircle2, Clock, Copy, Laptop, LogIn, MapPin, ShieldCheck, Terminal } from 'lucide-vue-next';
 import { computed, defineAsyncComponent, ref } from 'vue';
 
 const AdminDocsSection = defineAsyncComponent(() => import('@/components/AdminDocsSection.vue'));
@@ -165,7 +152,7 @@ const utilityCommands = [
         title: 'Uninstall the agent',
         description: 'Removes the scheduled task and deletes the local config folder.',
         command:
-            "Unregister-ScheduledTask -TaskName 'SmartAttendance Check-in' -Confirm:$false; Remove-Item \"$env:LOCALAPPDATA\\SmartAttendance\" -Recurse -Force",
+            'Unregister-ScheduledTask -TaskName \'SmartAttendance Check-in\' -Confirm:$false; Remove-Item "$env:LOCALAPPDATA\\SmartAttendance" -Recurse -Force',
     },
 ];
 
@@ -202,24 +189,31 @@ const troubleshootingItems = [
 
         <div class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-4 md:p-6">
             <!-- Hero Header -->
-            <div class="rounded-2xl border border-sidebar-border/70 bg-gradient-to-br from-muted/60 via-background to-muted/30 p-6 dark:border-sidebar-border">
+            <div
+                class="rounded-2xl border border-sidebar-border/70 bg-gradient-to-br from-muted/60 via-background to-muted/30 p-6 dark:border-sidebar-border"
+            >
                 <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div class="space-y-2">
-                        <div class="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs font-medium text-muted-foreground">
+                        <div
+                            class="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs font-medium text-muted-foreground"
+                        >
                             <BookOpen class="h-3.5 w-3.5 text-primary" />
                             Smart Attendance Setup Guide
                         </div>
                         <h1 class="text-2xl font-semibold tracking-tight">Automatic Laptop Check-In Guide</h1>
                         <p class="max-w-2xl text-sm text-muted-foreground">
-                            Follow these steps once on your Windows laptop. After setup, your attendance marks automatically whenever you connect to the office Wi-Fi.
+                            Follow these steps once on your Windows laptop. After setup, your attendance marks automatically whenever you connect to
+                            the office Wi-Fi.
                         </p>
                     </div>
 
-                    <div v-if="isAdmin" class="inline-flex shrink-0 rounded-lg border bg-muted p-1 self-start sm:self-center">
+                    <div v-if="isAdmin" class="inline-flex shrink-0 self-start rounded-lg border bg-muted p-1 sm:self-center">
                         <button
                             type="button"
                             class="rounded-md px-3 py-1.5 text-sm font-medium transition-colors"
-                            :class="activeTab === 'employee' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+                            :class="
+                                activeTab === 'employee' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                            "
                             @click="activeTab = 'employee'"
                         >
                             Employee Setup
@@ -341,14 +335,22 @@ const troubleshootingItems = [
                         </div>
                     </CardHeader>
                     <CardContent>
-                        <div v-if="!isAuthenticated" class="flex items-start gap-2.5 rounded-lg border border-dashed bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+                        <div
+                            v-if="!isAuthenticated"
+                            class="flex items-start gap-2.5 rounded-lg border border-dashed bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
+                        >
                             <LogIn class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                             <span>
-                                <Link :href="route('login')" class="font-medium text-foreground underline">Log in</Link> with your employee account to check whether your laptop is already registered and active.
+                                <Link :href="route('login')" class="font-medium text-foreground underline">Log in</Link> with your employee account to
+                                check whether your laptop is already registered and active.
                             </span>
                         </div>
                         <div v-else-if="devices.length > 0" class="divide-y rounded-lg border">
-                            <div v-for="device in devices" :key="device.id" class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+                            <div
+                                v-for="device in devices"
+                                :key="device.id"
+                                class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
+                            >
                                 <div>
                                     <span class="font-medium">{{ device.name }}</span>
                                     <span class="ml-2 text-xs text-muted-foreground">Last seen: {{ device.last_seen ?? 'Never' }}</span>
@@ -356,9 +358,15 @@ const troubleshootingItems = [
                                 <StatusBadge :ok="device.is_active" ok-text="Active" bad-text="Disabled" />
                             </div>
                         </div>
-                        <div v-else class="flex items-start gap-2.5 rounded-lg border border-dashed bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+                        <div
+                            v-else
+                            class="flex items-start gap-2.5 rounded-lg border border-dashed bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
+                        >
                             <AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-                            <span>No laptop is linked to your account yet. Contact your admin above to register your laptop and send your one-line install command.</span>
+                            <span
+                                >No laptop is linked to your account yet. Contact your admin above to register your laptop and send your one-line
+                                install command.</span
+                            >
                         </div>
                     </CardContent>
                 </Card>
@@ -369,7 +377,9 @@ const troubleshootingItems = [
                     <Card>
                         <CardHeader>
                             <div class="flex items-center gap-3">
-                                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                                <span
+                                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+                                >
                                     1
                                 </span>
                                 <div>
@@ -381,8 +391,14 @@ const troubleshootingItems = [
                         <CardContent class="space-y-2 text-sm text-muted-foreground">
                             <p>Accounts and laptops are added only by an administrator — there is no self-registration.</p>
                             <ul class="list-disc space-y-1 pl-5">
-                                <li>Ask your admin to create your account and register your laptop under <strong class="text-foreground">Admin → Devices</strong>.</li>
-                                <li>Request your one-line <strong class="text-foreground">Install command</strong> (valid for {{ enrollTtlMinutes }} minutes).</li>
+                                <li>
+                                    Ask your admin to create your account and register your laptop under
+                                    <strong class="text-foreground">Admin → Devices</strong>.
+                                </li>
+                                <li>
+                                    Request your one-line <strong class="text-foreground">Install command</strong> (valid for
+                                    {{ enrollTtlMinutes }} minutes).
+                                </li>
                                 <li>No Windows Administrator rights are needed on your laptop.</li>
                             </ul>
                         </CardContent>
@@ -392,7 +408,9 @@ const troubleshootingItems = [
                     <Card>
                         <CardHeader>
                             <div class="flex items-center gap-3">
-                                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                                <span
+                                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+                                >
                                     2
                                 </span>
                                 <div>
@@ -407,13 +425,16 @@ const troubleshootingItems = [
                         <CardContent class="space-y-2.5 text-sm text-muted-foreground">
                             <p>
                                 <strong class="text-foreground">Why do we need Location?</strong> Smart Attendance does
-                                <strong class="text-foreground">not</strong> track GPS or where you live. Windows 11 blocks reading your office Wi-Fi name (SSID) and router address (BSSID) unless Location access is enabled.
+                                <strong class="text-foreground">not</strong> track GPS or where you live. Windows 11 blocks reading your office Wi-Fi
+                                name (SSID) and router address (BSSID) unless Location access is enabled.
                             </p>
                             <div class="rounded-lg border bg-muted/50 px-3 py-2 text-xs font-medium text-foreground">
-                                Windows Settings → Privacy &amp; security → Location → Turn ON "Location services" &amp; "Let desktop apps access your location"
+                                Windows Settings → Privacy &amp; security → Location → Turn ON "Location services" &amp; "Let desktop apps access your
+                                location"
                             </div>
                             <p class="text-xs">
-                                Note: When you run the one-line installer in PowerShell, it checks this automatically and offers to open Windows Location Settings if it is turned off.
+                                Note: When you run the one-line installer in PowerShell, it checks this automatically and offers to open Windows
+                                Location Settings if it is turned off.
                             </p>
                         </CardContent>
                     </Card>
@@ -422,13 +443,16 @@ const troubleshootingItems = [
                     <Card class="md:col-span-2">
                         <CardHeader>
                             <div class="flex items-center gap-3">
-                                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                                <span
+                                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+                                >
                                     3
                                 </span>
                                 <div>
                                     <CardTitle class="text-base">Run Your One-Line Command in Windows PowerShell</CardTitle>
                                     <CardDescription>
-                                        Enter your personal enrollment code below to build &amp; copy the command (expires in {{ enrollTtlMinutes }} minutes, single-use)
+                                        Enter your personal enrollment code below to build &amp; copy the command (expires in
+                                        {{ enrollTtlMinutes }} minutes, single-use)
                                     </CardDescription>
                                 </div>
                             </div>
@@ -436,13 +460,24 @@ const troubleshootingItems = [
                         <CardContent class="space-y-4 text-sm">
                             <ol class="list-decimal space-y-1.5 pl-5 text-muted-foreground">
                                 <li>Sign in to <strong class="text-foreground">your own Windows user account</strong> on the laptop.</li>
-                                <li>Press <kbd class="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">Win + X</kbd> and open <strong class="text-foreground">Terminal</strong> or <strong class="text-foreground">Windows PowerShell</strong>.</li>
-                                <li>Paste the command from your admin (or type your code below to preview) and press <strong class="text-foreground">Enter</strong>:</li>
+                                <li>
+                                    Press <kbd class="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">Win + X</kbd> and open
+                                    <strong class="text-foreground">Terminal</strong> or <strong class="text-foreground">Windows PowerShell</strong>.
+                                </li>
+                                <li>
+                                    Paste the command from your admin (or type your code below to preview) and press
+                                    <strong class="text-foreground">Enter</strong>:
+                                </li>
                             </ol>
 
                             <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
                                 <label for="enroll-code-preview" class="shrink-0 text-xs font-medium text-muted-foreground">Enrollment code:</label>
-                                <Input id="enroll-code-preview" v-model="testCode" class="max-w-xs font-mono text-xs uppercase" placeholder="YOUR_CODE" />
+                                <Input
+                                    id="enroll-code-preview"
+                                    v-model="testCode"
+                                    class="max-w-xs font-mono text-xs uppercase"
+                                    placeholder="YOUR_CODE"
+                                />
                             </div>
 
                             <div class="flex flex-col gap-2 rounded-xl border bg-muted/60 p-3 sm:flex-row sm:items-center sm:justify-between">
@@ -458,7 +493,11 @@ const troubleshootingItems = [
                                 <div class="rounded-lg border bg-background p-3">
                                     <p class="font-medium text-foreground">What this command installs automatically</p>
                                     <ul class="mt-1.5 list-disc space-y-1 pl-4">
-                                        <li>Saves <code class="font-mono">checkin.ps1</code> and your private <code class="font-mono">config.json</code> in <code class="font-mono">%LOCALAPPDATA%\SmartAttendance</code>.</li>
+                                        <li>
+                                            Saves <code class="font-mono">checkin.ps1</code> and your private
+                                            <code class="font-mono">config.json</code> in
+                                            <code class="font-mono">%LOCALAPPDATA%\SmartAttendance</code>.
+                                        </li>
                                         <li>Locks folder permissions so only your Windows user can read your token.</li>
                                         <li>Creates the <strong class="text-foreground">SmartAttendance Check-in</strong> Task Scheduler job.</li>
                                     </ul>
@@ -466,8 +505,14 @@ const troubleshootingItems = [
                                 <div class="rounded-lg border bg-background p-3">
                                     <p class="font-medium text-foreground">Expected result after running</p>
                                     <ul class="mt-1.5 list-disc space-y-1 pl-4">
-                                        <li>In the office on office Wi-Fi: ends with <strong class="text-green-600 dark:text-green-400">Checked in.</strong></li>
-                                        <li>Outside the office: ends with <strong class="text-foreground">Not an office network</strong> (setup is still complete!).</li>
+                                        <li>
+                                            In the office on office Wi-Fi: ends with
+                                            <strong class="text-green-600 dark:text-green-400">Checked in.</strong>
+                                        </li>
+                                        <li>
+                                            Outside the office: ends with <strong class="text-foreground">Not an office network</strong> (setup is
+                                            still complete!).
+                                        </li>
                                         <li>Re-running a new command safely replaces any older token on that laptop.</li>
                                     </ul>
                                 </div>
@@ -479,7 +524,9 @@ const troubleshootingItems = [
                     <Card class="md:col-span-2">
                         <CardHeader>
                             <div class="flex items-center gap-3">
-                                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                                <span
+                                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+                                >
                                     4
                                 </span>
                                 <div>
@@ -495,19 +542,25 @@ const troubleshootingItems = [
                             <div class="rounded-lg border p-3">
                                 <p class="font-medium text-foreground">When it runs</p>
                                 <p class="mt-1 text-xs">
-                                    Runs automatically <strong class="text-foreground">10–15 seconds</strong> after connecting to Wi-Fi, and <strong class="text-foreground">30 seconds</strong> after signing in to Windows.
+                                    Runs automatically <strong class="text-foreground">10–15 seconds</strong> after connecting to Wi-Fi, and
+                                    <strong class="text-foreground">30 seconds</strong> after signing in to Windows.
                                 </p>
                             </div>
                             <div class="rounded-lg border p-3">
                                 <p class="font-medium text-foreground">Once per day</p>
                                 <p class="mt-1 text-xs">
-                                    Only your first office check-in of the day is recorded. On slow Wi-Fi, it retries automatically every 10 seconds (up to 6 times).
+                                    Only your first office check-in of the day is recorded. On slow Wi-Fi, it retries automatically every 10 seconds
+                                    (up to 6 times).
                                 </p>
                             </div>
                             <div class="rounded-lg border p-3">
                                 <p class="font-medium text-foreground">Checking your status</p>
                                 <p class="mt-1 text-xs">
-                                    Open <Link :href="isAuthenticated ? route('dashboard') : route('login')" class="font-medium text-foreground underline">Dashboard</Link> anytime to verify today's check-in time and monthly attendance history.
+                                    Open
+                                    <Link :href="isAuthenticated ? route('dashboard') : route('login')" class="font-medium text-foreground underline"
+                                        >Dashboard</Link
+                                    >
+                                    anytime to verify today's check-in time and monthly attendance history.
                                 </p>
                             </div>
                         </CardContent>
@@ -518,7 +571,9 @@ const troubleshootingItems = [
                 <Card>
                     <CardHeader>
                         <CardTitle class="text-base">Useful PowerShell Commands</CardTitle>
-                        <CardDescription>Copy and paste any of these into Windows PowerShell whenever you want to inspect or remove the agent.</CardDescription>
+                        <CardDescription
+                            >Copy and paste any of these into Windows PowerShell whenever you want to inspect or remove the agent.</CardDescription
+                        >
                     </CardHeader>
                     <CardContent class="space-y-3">
                         <div
@@ -531,7 +586,12 @@ const troubleshootingItems = [
                                 <p class="text-xs text-muted-foreground">{{ item.description }}</p>
                                 <code class="block break-all rounded bg-muted px-2.5 py-1.5 font-mono text-xs">{{ item.command }}</code>
                             </div>
-                            <Button size="sm" variant="outline" class="shrink-0 self-start sm:self-center" @click="copyCommand(item.id, item.command)">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                class="shrink-0 self-start sm:self-center"
+                                @click="copyCommand(item.id, item.command)"
+                            >
                                 <Check v-if="copiedKey === item.id" class="h-3.5 w-3.5 text-green-600" />
                                 <Copy v-else class="h-3.5 w-3.5" />
                                 {{ copiedKey === item.id ? 'Copied' : 'Copy' }}

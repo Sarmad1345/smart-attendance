@@ -32,7 +32,9 @@ const adminDiscoveryCommands = [
         <Card>
             <CardHeader>
                 <div class="flex items-center gap-3">
-                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                    <span
+                        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+                    >
                         1
                     </span>
                     <div>
@@ -67,7 +69,9 @@ const adminDiscoveryCommands = [
         <Card>
             <CardHeader>
                 <div class="flex items-center gap-3">
-                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                    <span
+                        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+                    >
                         2
                     </span>
                     <div>
@@ -92,7 +96,9 @@ const adminDiscoveryCommands = [
         <Card class="md:col-span-2">
             <CardHeader>
                 <div class="flex items-center gap-3">
-                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                    <span
+                        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+                    >
                         3
                     </span>
                     <div>
@@ -103,8 +109,14 @@ const adminDiscoveryCommands = [
             </CardHeader>
             <CardContent class="space-y-3 text-sm text-muted-foreground">
                 <ol class="list-decimal space-y-1.5 pl-5">
-                    <li>Open <strong class="text-foreground">Admin → Devices → Register device</strong>, pick the employee, and enter a laptop name (e.g. <span class="italic">Dell Latitude 5420</span>).</li>
-                    <li>Click the <strong class="text-foreground">Install command</strong> (<code class="font-mono text-xs">&gt;_</code>) icon on that laptop's row.</li>
+                    <li>
+                        Open <strong class="text-foreground">Admin → Devices → Register device</strong>, pick the employee, and enter a laptop name
+                        (e.g. <span class="italic">Dell Latitude 5420</span>).
+                    </li>
+                    <li>
+                        Click the <strong class="text-foreground">Install command</strong> (<code class="font-mono text-xs">&gt;_</code>) icon on that
+                        laptop's row.
+                    </li>
                     <li>Click <strong class="text-foreground">Copy</strong> and send the one-line command to the employee:</li>
                 </ol>
                 <div class="flex flex-col gap-2 rounded-xl border bg-muted/60 p-3 sm:flex-row sm:items-center sm:justify-between">
@@ -116,7 +128,9 @@ const adminDiscoveryCommands = [
                     </Button>
                 </div>
                 <p class="text-xs">
-                    When the employee runs it, the server automatically rotates the device token, marks the code consumed, and installs the scheduled task. If a laptop is lost or replaced, click <strong class="text-foreground">Disable</strong> or generate a new <strong class="text-foreground">Install command</strong>.
+                    When the employee runs it, the server automatically rotates the device token, marks the code consumed, and installs the scheduled
+                    task. If a laptop is lost or replaced, click <strong class="text-foreground">Disable</strong> or generate a new
+                    <strong class="text-foreground">Install command</strong>.
                 </p>
                 <div class="flex flex-wrap gap-2 pt-1">
                     <Link :href="route('admin.devices.index')">
