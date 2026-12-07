@@ -28,4 +28,17 @@ return [
     */
     'enroll_ttl_minutes' => (int) env('ATTENDANCE_ENROLL_TTL_MINUTES', 15),
 
+    /*
+    | Optional admin contact details shown on the Login and Setup Docs pages
+    | so employees know who to reach for account or laptop setup help.
+    | When email is omitted, the first admin user's name/email is used.
+    */
+    'admin_contact' => [
+        'name' => env('ATTENDANCE_ADMIN_NAME'),
+        'email' => env('ATTENDANCE_ADMIN_EMAIL'),
+        'phone' => env('ATTENDANCE_ADMIN_PHONE'),
+        'whatsapp' => env('ATTENDANCE_ADMIN_WHATSAPP'),
+        'note' => env('ATTENDANCE_ADMIN_NOTE'),
+    ],
+
 ];

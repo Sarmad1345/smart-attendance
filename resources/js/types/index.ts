@@ -69,4 +69,12 @@ export interface Paginated<T> {
     total: number;
 }
 
+export interface AdminContact {
+    name: string | null;
+    email: string | null;
+    phone: string | null;
+    whatsapp: string | null;
+    note: string | null;
+}
+
 export type BreadcrumbItemType = BreadcrumbItem;
