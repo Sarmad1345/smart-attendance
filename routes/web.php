@@ -6,12 +6,21 @@ use App\Http\Controllers\Admin\DeviceController;
 use App\Http\Controllers\Admin\EmployeeController;
 use App\Http\Controllers\Admin\OfficeNetworkController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DocsController;
 use App\Http\Controllers\EnrollController;
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Models\Attendance;
+use App\Support\AdminContact;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::get('/', function () {
-    return redirect()->route(auth()->check() ? 'dashboard' : 'login');
+    return Inertia::render('Welcome', [
+        'officeHours' => Attendance::officeHoursLabel(),
+        'graceMinutes' => (int) config('attendance.grace_minutes', 15),
+        'enrollTtlMinutes' => (int) config('attendance.enroll_ttl_minutes', 15),
+        'adminContact' => AdminContact::resolve(),
+    ]);
 })->name('home');
 
 // Serves the PowerShell bootstrapper the employee runs with: irm .../enroll/CODE | iex
@@ -22,6 +31,9 @@ Route::get('enroll/{code}', [EnrollController::class, 'script'])
 // Serves the agent scripts so the bootstrapper can download them.
 Route::get('agent/install.ps1', [EnrollController::class, 'installScript'])->name('agent.install');
 Route::get('agent/checkin.ps1', [EnrollController::class, 'checkinScript'])->name('agent.checkin');
+
+// Public setup guide so anyone can read onboarding steps or test server connectivity before logging in.
+Route::get('docs', DocsController::class)->name('docs');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
