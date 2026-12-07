@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AdminContactCard from '@/components/AdminContactCard.vue';
 import InputError from '@/components/InputError.vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
@@ -6,12 +7,14 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthBase from '@/layouts/AuthLayout.vue';
+import { type AdminContact } from '@/types';
 import { Head, useForm } from '@inertiajs/vue3';
 import { LoaderCircle } from 'lucide-vue-next';
 
 defineProps<{
     status?: string;
     canResetPassword: boolean;
+    adminContact: AdminContact;
 }>();
 
 const form = useForm({
@@ -82,7 +85,7 @@ const submit = () => {
                 </Button>
             </div>
 
-            <div class="text-center text-sm text-muted-foreground">Need an account? Ask your admin.</div>
+            <AdminContactCard :contact="adminContact" compact />
         </form>
     </AuthBase>
 </template>
