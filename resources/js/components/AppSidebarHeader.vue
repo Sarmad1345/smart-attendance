@@ -1,11 +1,18 @@
 <script setup lang="ts">
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
+import { Button } from '@/components/ui/button';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import type { BreadcrumbItemType } from '@/types';
+import { Link, usePage } from '@inertiajs/vue3';
+import { BookOpen } from 'lucide-vue-next';
+import { computed } from 'vue';
 
 defineProps<{
     breadcrumbs?: BreadcrumbItemType[];
 }>();
+
+const page = usePage();
+const isDocsPage = computed(() => page.url.startsWith('/docs'));
 </script>
 
 <template>
@@ -33,6 +40,15 @@ defineProps<{
                     </BreadcrumbList>
                 </Breadcrumb>
             </template>
+        </div>
+
+        <div class="ml-auto flex items-center gap-2">
+            <Link :href="route('docs')">
+                <Button size="sm" :variant="isDocsPage ? 'secondary' : 'ghost'">
+                    <BookOpen class="h-4 w-4" />
+                    <span>Docs</span>
+                </Button>
+            </Link>
         </div>
     </header>
 </template>
