@@ -60,7 +60,12 @@ const banner = computed(() => {
             </div>
 
             <div class="grid gap-4 sm:grid-cols-3">
-                <StatCard label="Today" :value="todayCheckIn ?? 'Not checked in'" :icon="Clock" :tone="todayCheckIn ? (todayLateMinutes > 0 ? 'warn' : 'good') : 'neutral'" />
+                <StatCard
+                    label="Today"
+                    :value="todayCheckIn ?? 'Not checked in'"
+                    :icon="Clock"
+                    :tone="todayCheckIn ? (todayLateMinutes > 0 ? 'warn' : 'good') : 'neutral'"
+                />
                 <StatCard :label="`Present days in ${monthName}`" :value="presentDays" :icon="CalendarCheck" />
                 <StatCard :label="`Late days in ${monthName}`" :value="lateDays" :icon="AlarmClock" :tone="lateDays > 0 ? 'warn' : 'neutral'" />
             </div>
