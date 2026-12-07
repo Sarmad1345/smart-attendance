@@ -6,8 +6,9 @@ import { Label } from '@/components/ui/label';
 import { type EmployeeFormData } from '@/types';
 import { Link, type InertiaForm } from '@inertiajs/vue3';
 
+const form = defineModel<InertiaForm<EmployeeFormData>>('form', { required: true });
+
 defineProps<{
-    form: InertiaForm<EmployeeFormData>;
     submitLabel: string;
     passwordOptional?: boolean;
 }>();
@@ -16,7 +17,7 @@ defineEmits<{ submit: [] }>();
 </script>
 
 <template>
-    <form class="max-w-xl space-y-6" @submit.prevent="$emit('submit')">
+    <form v-if="form" class="max-w-xl space-y-6" @submit.prevent="$emit('submit')">
         <div class="grid gap-2">
             <Label for="name">Full name</Label>
             <Input id="name" v-model="form.name" required autocomplete="off" />

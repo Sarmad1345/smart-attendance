@@ -21,7 +21,7 @@ const submit = () => form.post(route('admin.employees.store'));
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="p-4">
             <Heading title="Add employee" description="The employee can log in with this email and password to see their attendance." />
-            <EmployeeForm :form="form" submit-label="Add employee" @submit="submit" />
+            <EmployeeForm v-model:form="form" submit-label="Add employee" @submit="submit" />
         </div>
     </AppLayout>
 </template>
