@@ -34,12 +34,31 @@ class CheckInController extends Controller
 
         $data = $validator->validated();
 
+        $normalizedBssid = OfficeNetwork::normalizeBssid($data['bssid']);
+
         $network = OfficeNetwork::active()
+            ->office()
             ->where('ssid', $data['ssid'])
-            ->where('bssid', OfficeNetwork::normalizeBssid($data['bssid']))
+            ->where('bssid', $normalizedBssid)
             ->first();
 
         if (! $network) {
+            $isHome = OfficeNetwork::active()
+                ->home()
+                ->forUser($device->user_id)
+                ->where('ssid', $data['ssid'])
+                ->where('bssid', $normalizedBssid)
+                ->exists();
+
+            if ($isHome) {
+                $this->log($device, $request, 403, CheckInLog::HOME_NETWORK, 'Connected to home Wi-Fi; check-in skipped.');
+
+                return response()->json([
+                    'message' => 'Connected to home Wi-Fi; check-in skipped.',
+                    'result' => CheckInLog::HOME_NETWORK,
+                ], 403);
+            }
+
             $this->log($device, $request, 403, CheckInLog::NOT_OFFICE_NETWORK, 'Not connected to an office network.');
 
             return response()->json(['message' => 'Not connected to an office network.'], 403);

@@ -542,8 +542,9 @@ const troubleshootingItems = [
                             <div class="rounded-lg border p-3">
                                 <p class="font-medium text-foreground">When it runs</p>
                                 <p class="mt-1 text-xs">
-                                    Runs automatically <strong class="text-foreground">10–15 seconds</strong> after connecting to Wi-Fi, and
-                                    <strong class="text-foreground">30 seconds</strong> after signing in to Windows.
+                                    Runs automatically <strong class="text-foreground">10–15 seconds</strong> after connecting to office Wi-Fi, and
+                                    <strong class="text-foreground">30 seconds</strong> after signing in to Windows. Registered Home Wi-Fi is skipped
+                                    locally.
                                 </p>
                             </div>
                             <div class="rounded-lg border p-3">

@@ -3,21 +3,24 @@
     Smart Attendance check-in agent for Windows laptops.
 
 .DESCRIPTION
-    Reads the Wi-Fi the laptop is connected to (SSID + BSSID) and sends it to the
-    Smart Attendance server together with this laptop's secret device token.
-    The server decides whether this is an office network and records the check-in.
+    Reads the Wi-Fi the laptop is connected to (SSID + BSSID) and verifies it
+    against the synced office/home network cache before calling the server:
+    - Registered Home Wi-Fi (or non-office Wi-Fi when cache is available) exits
+      locally without calling the check-in endpoint.
+    - Primary Office, 2nd Office, and Backup Wi-Fi proceed to check in.
 
     Normally started by the "SmartAttendance Check-in" scheduled task (see install.ps1)
     when the laptop connects to a network or the user logs on.
 
-    Config:  %LOCALAPPDATA%\SmartAttendance\config.json   { "serverUrl": "...", "token": "..." }
-    Log:     %LOCALAPPDATA%\SmartAttendance\checkin.log
+    Config:   %LOCALAPPDATA%\SmartAttendance\config.json   { "serverUrl": "...", "token": "..." }
+    Networks: %LOCALAPPDATA%\SmartAttendance\networks.json { "office": [...], "home": [...], "cachedAt": "..." }
+    Log:      %LOCALAPPDATA%\SmartAttendance\checkin.log
 
 .PARAMETER ConfigPath
     Use a different config file (handy for testing).
 
 .PARAMETER Force
-    Call the server even if this laptop already checked in today.
+    Refresh network cache and call the server even if this laptop already checked in today.
 #>
 param(
     [string]$ConfigPath = (Join-Path $env:LOCALAPPDATA 'SmartAttendance\config.json'),
@@ -27,12 +30,14 @@ param(
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$AppDir    = Split-Path -Parent $ConfigPath
-$LogPath   = Join-Path $AppDir 'checkin.log'
-$StatePath = Join-Path $AppDir 'last-checkin.txt'
+$AppDir       = Split-Path -Parent $ConfigPath
+$LogPath      = Join-Path $AppDir 'checkin.log'
+$StatePath    = Join-Path $AppDir 'last-checkin.txt'
+$NetworksPath = Join-Path $AppDir 'networks.json'
 
 $MaxAttempts  = 6    # Wi-Fi/DNS may need a moment right after connecting
 $RetrySeconds = 10
+$SyncTtlHours = 6
 
 function Write-Log([string]$Message) {
     $line = '{0}  {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message
@@ -63,6 +68,52 @@ function Get-CurrentWifi {
 
     if (-not $ssid -or -not $bssid) { return $null }
     return @{ Ssid = $ssid; Bssid = $bssid.ToLower() }
+}
+
+function Get-NetworkCache {
+    if (-not (Test-Path $NetworksPath)) { return $null }
+    try {
+        return Get-Content -Path $NetworksPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    } catch {
+        return $null
+    }
+}
+
+function Update-NetworkCache($Config) {
+    $uri = $Config.serverUrl.TrimEnd('/') + '/api/agent/networks'
+    $headers = @{ Authorization = 'Bearer ' + $Config.token; Accept = 'application/json' }
+    try {
+        $resp = Invoke-RestMethod -Uri $uri -Method Get -Headers $headers -TimeoutSec 15
+        $payload = @{
+            office   = @($resp.office)
+            home     = @($resp.home)
+            cachedAt = (Get-Date).ToString('o')
+        }
+        $payload | ConvertTo-Json -Depth 4 | Set-Content -Path $NetworksPath -Encoding UTF8
+        return $payload
+    } catch {
+        return $null
+    }
+}
+
+function Test-NetworkCacheStale($Cache) {
+    if ($null -eq $Cache -or -not $Cache.cachedAt) { return $true }
+    try {
+        $cachedAt = [DateTimeOffset]::Parse([string]$Cache.cachedAt)
+        return ((Get-Date) - $cachedAt.LocalDateTime).TotalHours -ge $SyncTtlHours
+    } catch {
+        return $true
+    }
+}
+
+function Find-MatchingNetwork($Entries, $Wifi) {
+    foreach ($entry in @($Entries)) {
+        if ($null -eq $entry -or -not $entry.ssid) { continue }
+        if ($entry.ssid -ne $Wifi.Ssid) { continue }
+        if ($entry.bssid -and $entry.bssid.ToLower() -ne $Wifi.Bssid) { continue }
+        return $entry
+    }
+    return $null
 }
 
 function Send-CheckIn($Config, $Wifi) {
@@ -100,6 +151,28 @@ try {
         if ($null -eq $wifi) {
             Write-Log "Not connected to Wi-Fi (attempt $attempt/$MaxAttempts)."
         } else {
+            $cache = Get-NetworkCache
+            if ($Force -or (Test-NetworkCacheStale $cache)) {
+                $fresh = Update-NetworkCache $config
+                if ($null -ne $fresh) { $cache = $fresh }
+            }
+
+            if ($null -ne $cache) {
+                $homeMatch = Find-MatchingNetwork $cache.home $wifi
+                if ($null -ne $homeMatch) {
+                    Write-Log "Home Wi-Fi '$($wifi.Ssid)' ($($wifi.Bssid)) -- skipping check-in."
+                    exit 0
+                }
+
+                if (@($cache.office).Count -gt 0) {
+                    $officeMatch = Find-MatchingNetwork $cache.office $wifi
+                    if ($null -eq $officeMatch) {
+                        Write-Log "Non-office Wi-Fi '$($wifi.Ssid)' ($($wifi.Bssid)) -- skipping check-in."
+                        exit 0
+                    }
+                }
+            }
+
             $result = Send-CheckIn $config $wifi
             $summary = "Wi-Fi '$($wifi.Ssid)' ($($wifi.Bssid)) -> HTTP $($result.Status) $($result.Body)"
 
@@ -110,7 +183,15 @@ try {
                     exit 0
                 }
                 401 { Write-Log "Device token rejected. Ask the admin for a new token. $summary"; exit 2 }
-                403 { Write-Log "Not an office network, no check-in. $summary"; exit 0 }
+                403 {
+                    if ($result.Body -match 'home_network') {
+                        Update-NetworkCache $config | Out-Null
+                        Write-Log "Home Wi-Fi detected by server; cached locally and skipped. $summary"
+                    } else {
+                        Write-Log "Not an office network, no check-in. $summary"
+                    }
+                    exit 0
+                }
                 422 { Write-Log "Server rejected the request. $summary"; exit 3 }
                 default { Write-Log "Server not reachable yet (attempt $attempt/$MaxAttempts). $summary" }
             }

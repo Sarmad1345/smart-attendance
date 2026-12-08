@@ -35,6 +35,7 @@ const RESULTS: Record<string, { label: string; tone: 'good' | 'bad' | 'warn' }> 
     success: { label: 'Checked in', tone: 'good' },
     already: { label: 'Already in', tone: 'good' },
     not_office_network: { label: 'Not office Wi-Fi', tone: 'bad' },
+    home_network: { label: 'Home Wi-Fi', tone: 'warn' },
     invalid_token: { label: 'Bad token', tone: 'bad' },
     wrong_ip: { label: 'Wrong IP', tone: 'bad' },
     validation_error: { label: 'Bad request', tone: 'warn' },
