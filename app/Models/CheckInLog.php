@@ -18,6 +18,8 @@ class CheckInLog extends Model
 
     public const NOT_OFFICE_NETWORK = 'not_office_network';
 
+    public const HOME_NETWORK = 'home_network';
+
     public const WRONG_IP = 'wrong_ip';
 
     public const VALIDATION_ERROR = 'validation_error';
