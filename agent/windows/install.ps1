@@ -64,6 +64,20 @@ $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 # Only this user (and SYSTEM/admins) may read the token.
 icacls $AppDir /inheritance:r /grant:r "${user}:(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
 
+# Pre-sync allowed Office / Backup / Home Wi-Fi lists so Home Wi-Fi skips locally right away.
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $netResp = Invoke-RestMethod -Uri "$ServerUrl/api/agent/networks" -Method Get `
+        -Headers @{ Authorization = "Bearer $Token"; Accept = 'application/json' } -TimeoutSec 15
+    @{
+        office   = @($netResp.office)
+        home     = @($netResp.home)
+        cachedAt = (Get-Date).ToString('o')
+    } | ConvertTo-Json -Depth 4 | Set-Content -Path (Join-Path $AppDir 'networks.json') -Encoding UTF8
+} catch {
+    # checkin.ps1 will sync on the next reachable run.
+}
+
 # 2. Scheduled task
 $taskArgs = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File &quot;$Script&quot;"
 

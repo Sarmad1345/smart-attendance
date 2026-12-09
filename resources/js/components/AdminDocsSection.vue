@@ -47,7 +47,12 @@ const adminDiscoveryCommands = [
                 </div>
             </CardHeader>
             <CardContent class="space-y-3 text-sm text-muted-foreground">
-                <p>Run the commands below on a laptop connected to the office Wi-Fi, then enter the SSID, BSSID, and public IP in Office Wi-Fi.</p>
+                <p>
+                    Run the commands below on a laptop connected to the Wi-Fi, then choose the type (<strong class="text-foreground"
+                        >Primary Office</strong
+                    >, <strong class="text-foreground">2nd Office</strong>, <strong class="text-foreground">Backup Wi-Fi</strong>, or
+                    <strong class="text-foreground">Home Wi-Fi</strong> assigned to an employee).
+                </p>
                 <div v-for="cmd in adminDiscoveryCommands" :key="cmd.id" class="space-y-1.5 rounded-lg border bg-muted/40 p-3">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-xs font-medium text-foreground">{{ cmd.title }}</span>

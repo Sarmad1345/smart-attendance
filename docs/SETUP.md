@@ -112,7 +112,7 @@ Note the `SSID` and `AP BSSID` from the output. For the public IP:
 Invoke-RestMethod https://api.ipify.org
 ```
 
-Then open **Office Wi-Fi → Add Wi-Fi**, enter the name, SSID, BSSID and public IP, and save. Every router or access point has its own BSSID (2.4 GHz and 5 GHz too), so add one row for each.
+Then open **Office Wi-Fi → Add Wi-Fi**, pick the **Network type** (`Primary Office`, `2nd Office`, `Backup Wi-Fi`, or `Home Wi-Fi` assigned to an employee), enter the name, SSID, BSSID and optional public IP, and save. Every router or access point has its own BSSID (2.4 GHz and 5 GHz too), so add one row for each. You can add multiple `Home Wi-Fi` networks for an employee; their laptop agent skips check-in automatically when connected to those networks.
 
 **2.2 Add an employee**
 
