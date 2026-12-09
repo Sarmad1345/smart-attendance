@@ -18,7 +18,8 @@ class CheckInLogController extends Controller
         $data = $request->validate([
             'result' => ['nullable', Rule::in([
                 CheckInLog::SUCCESS, CheckInLog::ALREADY, CheckInLog::INVALID_TOKEN,
-                CheckInLog::NOT_OFFICE_NETWORK, CheckInLog::WRONG_IP, CheckInLog::VALIDATION_ERROR,
+                CheckInLog::NOT_OFFICE_NETWORK, CheckInLog::HOME_NETWORK,
+                CheckInLog::WRONG_IP, CheckInLog::VALIDATION_ERROR,
             ])],
             'only_errors' => ['nullable', 'boolean'],
         ]);

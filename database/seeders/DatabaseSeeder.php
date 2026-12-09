@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Storage;
  *   admin@smart-attendance.test    / password   (admin)
  *   employee@smart-attendance.test / password   (employee)
  */
+
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
