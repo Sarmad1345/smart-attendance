@@ -47,9 +47,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
-                // A new device token is shown to the admin exactly once, right after it is created.
-                'deviceToken' => fn () => $request->session()->get('deviceToken'),
-                // A one-line install command is also shown once, right after it is generated.
+                // A one-line install command is shown once, right after it is generated.
                 'installCommand' => fn () => $request->session()->get('installCommand'),
             ],
         ];

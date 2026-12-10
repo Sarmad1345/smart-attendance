@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CopyButton from '@/components/CopyButton.vue';
 import InputError from '@/components/InputError.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
@@ -9,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem, type EmployeeOption, type SharedData } from '@/types';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { Copy, KeyRound, Plus, Power, Terminal, Trash2 } from 'lucide-vue-next';
+import { Plus, Power, Terminal, Trash2 } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 
 interface DeviceRow {
@@ -19,6 +20,8 @@ interface DeviceRow {
     employee: string;
     employee_code: string | null;
     last_seen: string | null;
+    error: string | null;
+    error_at: string | null;
 }
 
 defineProps<{
@@ -42,44 +45,20 @@ const submit = () =>
         },
     });
 
-// One-time flash dialogs (device token & install command)
-const token = ref<string | null>(null);
-const tokenCopied = ref(false);
+// The one-line install command is shown once, after registering a device or asking for a new one.
 const installCommand = ref<string | null>(null);
-const commandCopied = ref(false);
-
-const bindFlashOnce = (getter: () => string | null | undefined, target: typeof token, copiedFlag: typeof tokenCopied) => {
-    watch(
-        getter,
-        (value) => {
-            if (value) {
-                target.value = value;
-                copiedFlag.value = false;
-            }
-        },
-        { immediate: true },
-    );
-};
-
-bindFlashOnce(() => page.props.flash?.deviceToken, token, tokenCopied);
-bindFlashOnce(() => page.props.flash?.installCommand, installCommand, commandCopied);
-
-const copyValue = async (value: string | null, copiedFlag: typeof tokenCopied) => {
-    if (!value) return;
-    await navigator.clipboard.writeText(value);
-    copiedFlag.value = true;
-};
+watch(
+    () => page.props.flash?.installCommand,
+    (value) => {
+        if (value) installCommand.value = value;
+    },
+    { immediate: true },
+);
 
 const generateInstallCommand = (device: DeviceRow) => router.post(route('admin.devices.enrollment', device.id), {}, { preserveScroll: true });
 
 const toggle = (device: DeviceRow) =>
     router.patch(route('admin.devices.update', device.id), { is_active: !device.is_active }, { preserveScroll: true });
-
-const regenerate = (device: DeviceRow) => {
-    if (confirm(`Create a new token for ${device.name}? The current token on that laptop will stop working.`)) {
-        router.post(route('admin.devices.regenerate-token', device.id), {}, { preserveScroll: true });
-    }
-};
 
 const destroy = (device: DeviceRow) => {
     if (confirm(`Remove ${device.name} (${device.employee})? This laptop will no longer check in.`)) {
@@ -96,7 +75,7 @@ const destroy = (device: DeviceRow) => {
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 class="text-xl font-semibold">Devices</h1>
-                    <p class="text-sm text-muted-foreground">Laptops that are allowed to check in. Each one has its own secret token.</p>
+                    <p class="text-sm text-muted-foreground">Laptops that are allowed to check in. Use the install command to set up each one.</p>
                 </div>
                 <Button :disabled="employees.length === 0" @click="addOpen = true"><Plus class="h-4 w-4" /> Register device</Button>
             </div>
@@ -119,7 +98,12 @@ const destroy = (device: DeviceRow) => {
                                 {{ device.employee }}
                                 <span v-if="device.employee_code" class="text-muted-foreground">({{ device.employee_code }})</span>
                             </td>
-                            <td class="px-4 py-3"><StatusBadge :ok="device.is_active" ok-text="Active" bad-text="Disabled" /></td>
+                            <td class="px-4 py-3">
+                                <StatusBadge :ok="device.is_active" ok-text="Active" bad-text="Disabled" />
+                                <p v-if="device.error" class="mt-1 max-w-xs text-xs text-red-600 dark:text-red-400">
+                                    {{ device.error }} ({{ device.error_at }})
+                                </p>
+                            </td>
                             <td class="px-4 py-3 text-muted-foreground">{{ device.last_seen ?? 'Never' }}</td>
                             <td class="px-4 py-3">
                                 <div class="flex justify-end gap-1">
@@ -141,15 +125,6 @@ const destroy = (device: DeviceRow) => {
                                     >
                                         <Terminal class="h-4 w-4" />
                                     </Button>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        title="New token"
-                                        :aria-label="`New token for ${device.name}`"
-                                        @click="regenerate(device)"
-                                    >
-                                        <KeyRound class="h-4 w-4" />
-                                    </Button>
                                     <Button variant="ghost" size="icon" title="Remove" :aria-label="`Remove ${device.name}`" @click="destroy(device)">
                                         <Trash2 class="h-4 w-4 text-red-600" />
                                     </Button>
@@ -170,7 +145,7 @@ const destroy = (device: DeviceRow) => {
                 <form class="space-y-6" @submit.prevent="submit">
                     <DialogHeader>
                         <DialogTitle>Register device</DialogTitle>
-                        <DialogDescription>A secret token is created for this laptop. You will see it once, right after saving.</DialogDescription>
+                        <DialogDescription>After saving you get a one-line install command to run on this laptop.</DialogDescription>
                     </DialogHeader>
 
                     <div class="grid gap-2">
@@ -198,25 +173,6 @@ const destroy = (device: DeviceRow) => {
             </DialogContent>
         </Dialog>
 
-        <!-- Token, shown once -->
-        <Dialog :open="!!token" @update:open="(open: boolean) => !open && (token = null)">
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Device token</DialogTitle>
-                    <DialogDescription>
-                        Copy this token now and put it in the check-in script on the laptop. It will not be shown again.
-                    </DialogDescription>
-                </DialogHeader>
-                <code class="block break-all rounded-md border bg-muted px-3 py-2 font-mono text-sm">{{ token }}</code>
-                <DialogFooter>
-                    <Button variant="secondary" @click="copyValue(token, tokenCopied)"
-                        ><Copy class="h-4 w-4" /> {{ tokenCopied ? 'Copied' : 'Copy' }}</Button
-                    >
-                    <Button @click="token = null">Done</Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-
         <!-- One-line install command, shown once -->
         <Dialog :open="!!installCommand" @update:open="(open: boolean) => !open && (installCommand = null)">
             <DialogContent>
@@ -228,9 +184,7 @@ const destroy = (device: DeviceRow) => {
                 </DialogHeader>
                 <code class="block break-all rounded-md border bg-muted px-3 py-2 font-mono text-sm">{{ installCommand }}</code>
                 <DialogFooter>
-                    <Button variant="secondary" @click="copyValue(installCommand, commandCopied)">
-                        <Copy class="h-4 w-4" /> {{ commandCopied ? 'Copied' : 'Copy' }}
-                    </Button>
+                    <CopyButton :value="installCommand" />
                     <Button @click="installCommand = null">Done</Button>
                 </DialogFooter>
             </DialogContent>
