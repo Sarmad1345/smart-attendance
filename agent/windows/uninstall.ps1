@@ -7,9 +7,11 @@ $ErrorActionPreference = 'Stop'
 $TaskName = 'SmartAttendance Check-in'
 $AppDir   = Join-Path $env:LOCALAPPDATA 'SmartAttendance'
 
-if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
-    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
-    Write-Host "Removed task '$TaskName'."
+foreach ($name in $TaskName, 'SmartAttendance Verify') {
+    if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
+        Unregister-ScheduledTask -TaskName $name -Confirm:$false
+        Write-Host "Removed task '$name'."
+    }
 }
 
 if (Test-Path $AppDir) {
