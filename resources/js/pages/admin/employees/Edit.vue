@@ -6,7 +6,15 @@ import { Head, useForm } from '@inertiajs/vue3';
 import EmployeeForm from './EmployeeForm.vue';
 
 const props = defineProps<{
-    employee: { id: number; name: string; email: string; employee_code: string | null };
+    employee: {
+        id: number;
+        name: string;
+        email: string;
+        employee_code: string | null;
+        shift_start: string | null;
+        shift_end: string | null;
+        works_saturday: boolean;
+    };
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -18,6 +26,9 @@ const form = useForm<EmployeeFormData>({
     name: props.employee.name,
     email: props.employee.email,
     employee_code: props.employee.employee_code ?? '',
+    shift_start: props.employee.shift_start ?? '',
+    shift_end: props.employee.shift_end ?? '',
+    works_saturday: props.employee.works_saturday,
     password: '',
 });
 

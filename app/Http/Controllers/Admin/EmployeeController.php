@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
+use App\Models\Attendance;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,7 +27,11 @@ class EmployeeController extends Controller
             ->withCount('devices')
             ->orderBy('name')
             ->paginate(15)
-            ->withQueryString();
+            ->withQueryString()
+            ->through(fn (User $user) => $user->toArray() + [
+                'timing' => Attendance::officeHoursLabel($user).($user->works_saturday ? '' : ' · Sat off'),
+                'custom_timing' => (bool) ($user->shift_start || $user->shift_end),
+            ]);
 
         return Inertia::render('admin/employees/Index', [
             'employees' => $employees,
@@ -42,6 +47,7 @@ class EmployeeController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validated($request);
+        $data['employee_code'] = ($data['employee_code'] ?? null) ?: User::nextEmployeeCode();
 
         $employee = new User($data);
         $employee->forceFill(['role' => Role::Employee, 'email_verified_at' => now()])->save();
@@ -54,7 +60,7 @@ class EmployeeController extends Controller
         $this->ensureEmployee($employee);
 
         return Inertia::render('admin/employees/Edit', [
-            'employee' => $employee->only('id', 'name', 'email', 'employee_code'),
+            'employee' => $employee->only('id', 'name', 'email', 'employee_code', 'shift_start', 'shift_end', 'works_saturday'),
         ]);
     }
 
@@ -66,6 +72,8 @@ class EmployeeController extends Controller
         if (blank($data['password'] ?? null)) {
             unset($data['password']);
         }
+        // Left empty: keep the current code, or make one if there is none yet.
+        $data['employee_code'] = ($data['employee_code'] ?? null) ?: ($employee->employee_code ?: User::nextEmployeeCode());
 
         $employee->update($data);
 
@@ -87,6 +95,9 @@ class EmployeeController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($employee)],
             'employee_code' => ['nullable', 'string', 'max:50', Rule::unique('users')->ignore($employee)],
+            'shift_start' => ['nullable', 'date_format:H:i'],
+            'shift_end' => ['nullable', 'date_format:H:i'],
+            'works_saturday' => ['sometimes', 'boolean'],
             'password' => [$employee ? 'nullable' : 'required', 'string', Password::defaults()],
         ]);
     }

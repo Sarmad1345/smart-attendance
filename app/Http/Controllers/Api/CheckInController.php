@@ -70,7 +70,7 @@ class CheckInController extends Controller
             return response()->json(['message' => 'Request did not come from the office network.'], 403);
         }
 
-        $device->forceFill(['last_seen_at' => now()])->save();
+        $device->forceFill(['last_seen_at' => now(), 'agent_error' => null, 'agent_error_at' => null])->save();
 
         // One row per employee per day; later calls the same day just return the existing check-in.
         $today = now(config('attendance.timezone'))->toDateString();
@@ -80,15 +80,25 @@ class CheckInController extends Controller
         $created = false;
 
         if (! $attendance) {
+            // A valid receipt means this check-in already happened today: keep its original time.
+            $receipt = $request->input('receipt');
+            $original = Attendance::timeFromReceipt(is_string($receipt) ? $receipt : null, $device->user_id);
+
+            if (! $original && $reason = Attendance::closedReason($device->user)) {
+                $this->log($device, $request, 403, CheckInLog::OUTSIDE_HOURS, $reason);
+
+                return response()->json(['message' => $reason, 'result' => CheckInLog::OUTSIDE_HOURS], 403);
+            }
+
             try {
-                $now = now();
+                $checkInAt = $original ?? now();
                 $attendance = Attendance::create([
                     'user_id' => $device->user_id,
                     'date' => $today,
                     'device_id' => $device->id,
                     'office_network_id' => $network->id,
-                    'check_in_at' => $now,
-                    'late_minutes' => Attendance::lateMinutesFor($now),
+                    'check_in_at' => $checkInAt,
+                    'late_minutes' => Attendance::lateMinutesFor($checkInAt, $device->user),
                     'ip_address' => $request->ip(),
                 ]);
                 $created = true;
@@ -112,6 +122,7 @@ class CheckInController extends Controller
             'date' => $attendance->date->toDateString(),
             'check_in_at' => $attendance->check_in_at->timezone(config('attendance.timezone'))->toDateTimeString(),
             'late_minutes' => $attendance->late_minutes,
+            'receipt' => Attendance::receiptFor($device->user_id, $attendance->check_in_at),
         ], $created ? 201 : 200);
     }
 

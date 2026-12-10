@@ -44,13 +44,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('devices', [DeviceController::class, 'index'])->name('devices.index');
         Route::post('devices', [DeviceController::class, 'store'])->name('devices.store');
         Route::patch('devices/{device}', [DeviceController::class, 'update'])->name('devices.update');
-        Route::post('devices/{device}/regenerate-token', [DeviceController::class, 'regenerateToken'])->name('devices.regenerate-token');
         Route::post('devices/{device}/enrollment', [DeviceController::class, 'enrollment'])->name('devices.enrollment');
         Route::delete('devices/{device}', [DeviceController::class, 'destroy'])->name('devices.destroy');
 
         Route::resource('networks', OfficeNetworkController::class)->only(['index', 'store', 'update', 'destroy']);
 
         Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
+        Route::post('attendance', [AttendanceController::class, 'store'])->name('attendance.store');
+        Route::put('attendance/{attendance}', [AttendanceController::class, 'update'])->name('attendance.update');
 
         Route::get('logs', [CheckInLogController::class, 'index'])->name('logs.index');
     });

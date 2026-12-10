@@ -71,7 +71,7 @@ class DashboardController extends Controller
         return Inertia::render('employee/Dashboard', [
             'today' => $now->format('l, d M Y'),
             'monthName' => $now->format('F Y'),
-            'officeHours' => Attendance::officeHoursLabel(),
+            'officeHours' => Attendance::officeHoursLabel($user),
             'todayCheckIn' => $today?->check_in_at->timezone($tz)->format('h:i A'),
             'todayLateMinutes' => $today?->late_minutes ?? 0,
             'presentDays' => $month->count(),
