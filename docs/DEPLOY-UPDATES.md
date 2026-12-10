@@ -1,68 +1,68 @@
-# Naye changes live karne ka tareeqa
+# How to put new changes live
 
 - Live site: https://mild-red-mosquito-75.hostingersite.com
 - Server folder: `~/domains/mild-red-mosquito-75.hostingersite.com/app`
-- Code GitHub ki `main` branch se server par aata hai.
-- Server par Node nahi hai, isliye CSS/JS aapke computer par build hoke upload hoti hai.
+- The server gets the code from the `main` branch on GitHub.
+- The server has no Node, so CSS/JS is built on your computer and uploaded.
 
-Har command ek ek karke chalayein. Kisi command mein error aaye to aage na barhein.
+Run the commands one at a time. If one fails, stop there.
 
 ---
 
-## Ek baar ka setup: SSH on karein
+## One-time setup: enable SSH
 
-1. hPanel → apni website → **Advanced → SSH Access** → **Enable**.
-2. Wahi SSH password set karein (database password alag hota hai).
-3. 5 minute baad PowerShell mein test karein:
+1. hPanel → your website → **Advanced → SSH Access** → **Enable**.
+2. Set the SSH password there (it is not the database password).
+3. After 5 minutes, test it in PowerShell:
 
 ```bash
 ssh -p 65002 u531037113@145.79.30.89
 ```
 
-Password likhte waqt screen par kuch nazar nahi aata, ye normal hai. Bahar aane ke liye `exit`.
+Nothing appears on screen while you type the password; that is normal. Type `exit` to leave.
 
 ---
 
-## Hissa 1: Code GitHub par bhejein (aapke computer par)
+## Part 1: Push the code to GitHub (on your computer)
 
-PowerShell khol kar WSL mein jayein:
+Open PowerShell and go into WSL:
 
 ```bash
 wsl -d Ubuntu
 ```
 
 ```bash
-cd ~/projects/smart-attendance
+cd ~/projects/smart-attendance-workspace/smart-attendance
 ```
 
-Dekhein kya badla hai:
+See what changed:
 
 ```bash
 git status
 ```
 
-Apni files add karein (file ke naam likhein, jo galti se badli ho wo na dalein):
+Add your files by name (leave out anything changed by mistake):
 
 ```bash
 git add path/to/file1 path/to/file2
 ```
 
 ```bash
-git commit -m "yahan likhein kya badla"
+git commit -m "describe what changed"
 ```
 
 ```bash
 git push -u origin HEAD
 ```
 
-Agar aap `main` ke ilawa kisi branch par hain, to GitHub par Pull Request bana kar **merge** karein.
-Server sirf `main` leta hai.
+If you are on a branch other than `main`, open a Pull Request on GitHub and **merge** it.
+The server only takes `main`.
 
 ---
 
-## Hissa 2: CSS/JS build karein (aapke computer par)
+## Part 2: Build CSS/JS (on your computer)
 
-Merge ke baad `main` ka taza code lein:
+After merging, get the latest `main`:
 
 ```bash
 git checkout main
@@ -72,19 +72,19 @@ git checkout main
 git pull origin main
 ```
 
-Sirf tab chalayein jab `package.json` badla ho:
+Only if `package.json` changed:
 
 ```bash
 npm ci
 ```
 
-Sirf tab chalayein jab `composer.json` badla ho:
+Only if `composer.json` changed:
 
 ```bash
 composer install
 ```
 
-Build (app ka naam saath dena zaroori hai, warna tab par "Laravel" aata hai):
+Build (pass the app name, otherwise the browser tab says "Laravel"):
 
 ```bash
 VITE_APP_NAME="Smart Attendance" npm run build
@@ -92,7 +92,7 @@ VITE_APP_NAME="Smart Attendance" npm run build
 
 ---
 
-## Hissa 3: Build upload karein (aapke computer par)
+## Part 3: Upload the build (on your computer)
 
 ```bash
 scp -P 65002 -r public/build u531037113@145.79.30.89:domains/mild-red-mosquito-75.hostingersite.com/app/public/
@@ -100,7 +100,7 @@ scp -P 65002 -r public/build u531037113@145.79.30.89:domains/mild-red-mosquito-7
 
 ---
 
-## Hissa 4: Server update karein
+## Part 4: Update the server
 
 ```bash
 ssh -p 65002 u531037113@145.79.30.89
@@ -110,25 +110,25 @@ ssh -p 65002 u531037113@145.79.30.89
 cd ~/domains/mild-red-mosquito-75.hostingersite.com/app
 ```
 
-PHP ka sahi version (har naye login par ek baar):
+Select the right PHP version (once per login):
 
 ```bash
 PHP=/opt/alt/php84/usr/bin/php
 ```
 
-Database ka backup, sirf jab naya migration ho (DB password poochega):
+Back up the database, when there is a new migration (it asks for the database password):
 
 ```bash
 mysqldump -u u531037113_attend -p --no-tablespaces u531037113_attendance > ../backup-$(date +%F-%H%M).sql
 ```
 
-Naya code lein:
+Get the new code:
 
 ```bash
 git pull origin main
 ```
 
-Packages (sirf jab `composer.json` / `composer.lock` badla ho):
+Packages (only if `composer.json` / `composer.lock` changed):
 
 ```bash
 $PHP /usr/local/bin/composer2 install --no-dev --optimize-autoloader --no-scripts
@@ -138,13 +138,13 @@ $PHP /usr/local/bin/composer2 install --no-dev --optimize-autoloader --no-script
 $PHP artisan package:discover
 ```
 
-Database tables update:
+Update the database tables:
 
 ```bash
 $PHP artisan migrate --force
 ```
 
-Cache taza karein (ye hamesha chalayein, warna naye routes/config nahi dikhte):
+Refresh the caches (always run these, otherwise new routes and config are not picked up):
 
 ```bash
 $PHP artisan optimize:clear
@@ -164,42 +164,42 @@ exit
 
 ---
 
-## Hissa 5: Check karein
+## Part 5: Check
 
-1. Site kholein aur `Ctrl + F5` dabayein.
-2. Login karein aur apna naya change dekhein.
-3. Admin → **Logs** mein check-in aa rahe hain.
+1. Open the site and press `Ctrl + F5`.
+2. Log in and look at your change.
+3. Check-ins appear under Admin → **Logs**.
 
 ---
 
-## Kab kya chalana hai
+## What to run when
 
-| Kya badla | Hisse |
+| What changed | Parts |
 |---|---|
-| Sirf PHP (controller, route, model) | 1, 4, 5 |
+| PHP only (controller, route, model) | 1, 4, 5 |
 | Vue / CSS / JS | 1, 2, 3, 4, 5 |
-| Naya migration | 1, 4 (backup ke saath), 5 |
-| `.env` setting | Server par `nano .env`, phir cache wali commands |
+| New migration | 1, 4 (with backup), 5 |
+| `.env` setting | `nano .env` on the server, then the cache commands |
 
-Naya page ya route banaya ho to Hissa 2 aur 3 bhi chalayein.
+If you added a new page or route, run Parts 2 and 3 as well.
 
 ---
 
-## Error aaye to
+## If something fails
 
-Server ka log dekhein:
+Look at the server log:
 
 ```bash
 tail -n 50 storage/logs/laravel.log
 ```
 
-| Masla | Hal |
+| Problem | Fix |
 |---|---|
-| SSH "Connection closed" | hPanel mein SSH enable nahi |
-| `git pull` kehta hai "local changes" | `git status` dekhein; server par code edit na karein |
-| Page khali / purana design | Hissa 2 aur 3 dobara, phir `Ctrl + F5` |
-| "Vite manifest" error | Build upload nahi hui (Hissa 3) |
-| `proc_open` error | Composer ke saath `--no-scripts` lagana bhool gaye |
-| 500 error | Log dekhein, phir `$PHP artisan optimize:clear` |
+| SSH says "Connection closed" | SSH is not enabled in hPanel |
+| `git pull` mentions "local changes" | Check `git status`; do not edit code on the server |
+| Blank page or old design | Repeat Parts 2 and 3, then `Ctrl + F5` |
+| "Vite manifest" error | The build was not uploaded (Part 3) |
+| `proc_open` error | You forgot `--no-scripts` on the composer command |
+| 500 error | Read the log, then run `$PHP artisan optimize:clear` |
 
-**Kabhi na chalayein:** `migrate:fresh`, `migrate:refresh`, `db:wipe` (sara data ud jata hai) aur `db:seed` (test accounts ban jate hain).
+**Never run:** `migrate:fresh`, `migrate:refresh`, `db:wipe` (they erase all data) or `db:seed` (it creates test accounts).

@@ -1,301 +1,286 @@
 # Attendance Window (8:40 start, evening check-out): Analysis, Edge Cases, Improvements
 
-Ye document 3 sawalon ka jawab hai:
+This document answers three questions:
 
-1. Abhi system office timing se pehle attendance kyun mark kar raha hai?
-2. Aapka idea (script 8:40 se chale, ek baar mark ho jaye to dobara na chale, shaam ko office timing se kuch pehle dobara start ho) kaisa hai?
-3. Current system aur is idea mein kahan bug aa sakte hain aur kya improve ho sakta hai?
+1. Why does the system mark attendance before office time?
+2. How good is the idea: the script starts at 8:40, stops once attendance is marked, and starts again shortly before office end?
+3. Where can bugs appear, in the current system and in this idea, and what can be improved?
 
-Sab baatein is project ke code padh kar likhi hain (file ke naam saath diye hain). Jahan mera andaza hai, wahan "andaza" likha hai.
+Everything is based on reading the project code (file names included).
 
----
-
-## FIXED: Script real time mein database nahi dekhta
-
-**Status:** Fix ho gaya (code mein; deploy aur laptops par agent dobara install baqi). Agent ab 1 ghante baad server se poochta hai, aur server ki signed receipt se asli check-in ka waqt wapas lagata hai.
-
-**Masla:** Agent attendance mark karne ke baad laptop par `last-checkin.txt` mein aaj ki date likh deta hai. Us ke baad poora din sirf yehi file dekhta hai, **server/database se poochta hi nahi**.
-
-**Kaise pata chala:** Attendance mark hui, phir database saaf kiya. Us din attendance dobara mark nahi hui. Log mein sirf "Already checked in today, nothing to do." aata raha.
-
-**Asar:** Admin attendance delete kare, ya database saaf/restore ho, to us din employee absent dikhega jab ke laptop samajhta hai ke kaam ho gaya.
-
-**Abhi ka temporary hal** (employee ke laptop par):
-
-```powershell
-powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\SmartAttendance\checkin.ps1" -Force
-```
-
-**Pakka hal:** local file sirf 60 minute valid ho, uske baad agent server se `already_checked_in_today` poochay (detail: E29, aur section 7 ka P0 item 6). Fix ke baad har laptop par agent dobara install karna hoga.
+> **Status update:** the analysis below describes the system **as it was when written**. Since then these were built
+> (in code; deploy and agent reinstall still needed): the office-hours check-in window, per-employee timing and
+> Saturday on/off, check-out via heartbeat, manual attendance add/edit, the idle check, restoring a lost attendance,
+> rate-limited bad-token logging, and showing agent errors to the admin. Still open include holidays and leaves,
+> multi-BSSID matching, agent self-update and the public IP check.
 
 ---
 
-## 1. Short jawab
+## FIXED: The script did not check the database in real time
 
-| Sawal | Jawab |
+**Problem:** After marking attendance, the agent wrote today's date to `last-checkin.txt` on the laptop. For the rest of the day it only looked at that file and **never asked the server**.
+
+**How it was found:** Attendance was marked, then the database was cleared. It was not marked again that day. The log only said "Already checked in today, nothing to do."
+
+**Impact:** If an admin deleted the attendance, or the database was cleared or restored, the employee showed as absent while the laptop believed the job was done.
+
+**Fix:** The agent now sends a heartbeat every 10 minutes. If the server no longer has today's attendance, the agent sends it again, with a server-signed receipt that restores the original check-in time.
+
+---
+
+## 1. Short answers
+
+| Question | Answer |
 |---|---|
-| Office timing se pehle attendance kyun? | Server par koi **time window hai hi nahi**. Din ke kisi bhi waqt office Wi-Fi se connect hon to attendance ban jati hai. |
-| Idea theek hai? | **Haan, direction sahi hai**, lekin 4 cheezein add kiye baghair early aane wale staff ki attendance **miss** ho jayegi (section 3). |
-| Window kahan lagani chahiye? | **Server par** (asli faisla), aur agent mein bhi (taake bekaar request na jaye). Sirf agent mein lagayi to laptop ki clock badal kar bypass ho sakti hai. |
-| Shaam wala hissa? | Mujhe lagta hai aap **check-out** ki baat kar rahe hain. Abhi check-out hota hi nahi (section 4). |
-| Sabse bada risk? | Laptop office mein **on chhor kar** ghar chale jana (section 5, E1), aur weekend/holiday par bhi "present" ban jana (E2). |
+| Why is attendance marked before office time? | The server has **no time window at all**. Connecting to office Wi-Fi at any hour creates attendance. |
+| Is the idea good? | **Yes, the direction is right**, but without 4 additions, staff who arrive early will be **missed** (section 3). |
+| Where should the window be enforced? | **On the server** (the real decision), and also in the agent (to avoid useless requests). Agent-only can be bypassed by changing the laptop clock. |
+| The evening part? | It means **check-out**. There was no check-out at all (section 4). |
+| Biggest risk? | Leaving the laptop **switched on** in the office and going home (E1), and being marked present on weekends and holidays (E2). |
 
 ---
 
-## 2. Abhi system kaise kaam karta hai (code se confirm)
+## 2. How the system worked (confirmed from code)
 
-### Aapki screenshot
+### The screenshot
 
 | Date | Check-in | Status |
 |---|---|---|
 | Wed 09 Dec | **06:23 AM** | On time |
 | Tue 08 Dec | **08:12 AM** | On time |
 
-Dono office start (9:00) se **pehle** hain, aur ye abhi ke rules ke mutabiq **sahi** hain. Wajah:
+Both are **before** office start (9:00), and were **correct** under the rules at that time:
 
-- [CheckInController.php](../app/Http/Controllers/Api/CheckInController.php) sirf Wi-Fi (SSID + BSSID) check karta hai, **waqt nahi**.
-- [Attendance.php](../app/Models/Attendance.php) `lateMinutesFor()`: 9:15 tak late = 0. 9:00 se pehle ka matlab bhi late = 0, yani "On time".
-- `check_in_at` mein server ka **pehla connect ka waqt** save hota hai, din bhar mein ek hi row ([unique `user_id + date`](../database/migrations/2026_11_23_000004_create_attendances_table.php)).
+- [CheckInController.php](../app/Http/Controllers/Api/CheckInController.php) only checked the Wi-Fi (SSID + BSSID), **not the time**.
+- [Attendance.php](../app/Models/Attendance.php) `lateMinutesFor()`: late = 0 up to 9:15, so anything before 9:00 is also "On time".
+- `check_in_at` stores the time of the **first connection**, one row per day ([unique `user_id + date`](../database/migrations/2026_11_23_000004_create_attendances_table.php)).
 
-### Agent kab chalta hai
+### When the agent ran
 
-[install.ps1](../agent/windows/install.ps1) ka task teen cheezon par chalta hai:
+The task in [install.ps1](../agent/windows/install.ps1) ran on three events:
 
-1. Windows login (30 second delay)
+1. Windows logon (30 second delay)
 2. Wi-Fi connect (event 8001)
 3. Network profile change (event 10000)
 
-**Koi timed (clock wala) trigger nahi hai.** Ye agle section ka sabse bada masla hai.
+**There was no timed trigger.** That is the biggest problem in the next section.
 
-### "Ek baar mark ho jaye to script dobara na chale"
+### "Once marked, the script should not run again"
 
-Ye **pehle se hota hai**: [checkin.ps1](../agent/windows/checkin.ps1) `last-checkin.txt` mein aaj ki date likh deta hai, aur dobara chalne par bina server ko request bheje "Already checked in today" likh kar nikal jata hai (aapke log mein ye line baar baar dikhti hai). Task phir bhi har network event par PowerShell **start** karta hai, lekin 1 second mein band ho jata hai, to koi masla nahi.
+This already happened: [checkin.ps1](../agent/windows/checkin.ps1) wrote today's date to `last-checkin.txt` and exited without calling the server on later runs.
 
 ### Check-out
 
-`attendances.check_out_at` column maujood hai, lekin **poore code mein kahin set nahi hota**. Matlab abhi sirf check-in hai.
+The `attendances.check_out_at` column existed but **nothing ever set it**.
 
 ---
 
-## 3. Aapke idea mein masle (inhe theek kiye baghair na lagayein)
+## 3. Problems in the idea (fix these before building it)
 
-### M1. Timed trigger ke baghair early aane wale miss ho jayenge (sabse zaroori)
+### M1. Without a timed trigger, early arrivals are missed (most important)
 
-Maan lein window 8:40 se khulti hai.
+Say the window opens at 8:40.
 
-- Ali 8:15 par office aaya, laptop Wi-Fi se connect hua. Agent chala, dekha "abhi window band hai", nikal gaya.
-- 8:40 par koi naya event nahi aata (Wi-Fi to pehle se connected hai).
-- **Ali ki attendance kabhi nahi banegi**, jab tak wo laptop restart ya Wi-Fi reconnect na kare.
+- Ali arrives at 8:15 and the laptop connects to Wi-Fi. The agent runs, sees the window is closed, and exits.
+- At 8:40 there is no new event (Wi-Fi is already connected).
+- **Ali is never marked**, unless the laptop restarts or reconnects.
 
-**Hal:** task mein ek **daily time trigger 8:40** + **har 10 minute repeat** (jab tak mark na ho ya window band na ho). Task Scheduler ki `StartWhenAvailable` setting pehle se `true` hai, to laptop 8:40 par sleep mein ho to jagne par miss hua trigger chal jata hai.
+**Fix:** a timed trigger that repeats every 10 minutes. `StartWhenAvailable` is already `true`, so a trigger missed during sleep runs on wake.
 
-### M2. Window sirf agent mein na lagayein
+### M2. Do not enforce the window only in the agent
 
-Agent ki clock `Get-Date` (laptop ki) hai. Laptop ki date/time badal kar window bypass ho sakti hai, aur galat clock wale laptop par window galat khulti hai.
+The agent uses the laptop clock (`Get-Date`). Changing the date or time would bypass the window, and a wrong clock would open it at the wrong time.
 
-**Hal:** server `outside_window` result de (log mein bhi dikhe). Agent ko server `/api/agent/networks` ke jawab mein `window_open`, `window_close`, `server_time` bheje, taake agent bhi sahi faisla kare aur clock ka farq pakad sake.
+**Fix:** the server decides and returns an "outside hours" result that also appears in the logs.
 
-### M3. Window se pehle wale connect ka kya hoga, ye tay karna hoga
+### M3. Decide what happens to connections before the window
 
-Teen options:
-
-| Option | Kya hota hai | Meri raay |
+| Option | What happens | Opinion |
 |---|---|---|
-| A. Ignore, 8:40 par mark | 8:15 wale ka check-in 8:40 ban jata hai | **Sabse simple, ye lein** |
-| B. Server accept kare, asli waqt save kare | 6:23 AM wali entry bhi banti rahegi | Abhi jaisa hi, masla wahi |
-| C. Early arrival alag column mein | `arrived_at` aur `check_in_at` dono | Sirf tab jab HR ko asli aamad ka waqt chahiye |
+| A. Ignore, mark when the window opens | Someone arriving at 8:15 is checked in at 8:40 | **Simplest, recommended** |
+| B. Server accepts and saves the real time | 6:23 AM entries continue | Same problem as before |
+| C. Store early arrival in its own column | Both `arrived_at` and `check_in_at` | Only if HR needs the real arrival time |
 
-### M4. Shaam wale hissay ka matlab tay karna hoga
+### M4. The evening part
 
-Aapne likha "shaam office timing se pehle kuch der pehle start ho". **Confirm ho gaya:** iska matlab office **off time** se kuch der pehle (jaise 18:40, off 19:00) script dobara chale, yani **check-out**. Check-out ke options section 4 mein hain, aur wahan ek **bada nuqsan** bhi hai: sirf 6:40 PM ke baad check-out lene se jo staff 4 baje chale jate hain unka check-out kabhi record nahi hoga.
+Confirmed: the script should run again shortly before office **off time** (for example 18:40 when off time is 19:00), which means **check-out**. If check-out is only collected after 6:40 PM, staff who leave at 4 PM never get a check-out.
 
 ---
 
-## 4. Recommended design (v2)
+## 4. Recommended design
 
-### 4.1 Config (`.env` aur `config/attendance.php`)
+### 4.1 Settings (`.env` and `config/attendance.php`)
 
-| Setting | Misaal | Matlab |
+| Setting | Example | Meaning |
 |---|---|---|
-| `ATTENDANCE_WINDOW_OPEN` | `08:40` | Is waqt se pehle check-in nahi |
-| `ATTENDANCE_OFFICE_START` | `09:00` | Late ka hisaab yahan se |
-| `ATTENDANCE_GRACE_MINUTES` | `15` | Jaisa abhi hai |
-| `ATTENDANCE_WINDOW_CLOSE` | `19:00` | Is ke baad check-in nahi (ya "bohot late" flag) |
-| `ATTENDANCE_OFFICE_END` | `19:00` | Pehle se hai |
-| `ATTENDANCE_CHECKOUT_FROM` | `18:40` | Check-out is se pehle nahi |
+| `ATTENDANCE_WINDOW_OPEN` | `08:40` | No check-in before this |
+| `ATTENDANCE_OFFICE_START` | `09:00` | Lateness is counted from here |
+| `ATTENDANCE_GRACE_MINUTES` | `15` | Already exists |
+| `ATTENDANCE_WINDOW_CLOSE` | `19:00` | No check-in after this |
+| `ATTENDANCE_OFFICE_END` | `19:00` | Already exists |
+| `ATTENDANCE_CHECKOUT_FROM` | `18:40` | No check-out before this |
 
 ### 4.2 Server rules
 
-1. Check-in sirf `WINDOW_OPEN` se `WINDOW_CLOSE` tak, **office timezone (Asia/Karachi)** mein.
-2. Naye `CheckInLog` results: `outside_window`, `non_working_day`.
-3. Working days aur holidays check karein (E2).
-4. Check-out: dekhein 4.4.
-5. `/api/agent/networks` ke jawab mein `window_open`, `window_close`, `server_time`, `already_checked_in_today` bhi aaye. Agent isi ko "sach" maane.
+1. Accept check-in only inside the window, in the **office timezone (Asia/Karachi)**.
+2. New log results: `outside_window`, `non_working_day`.
+3. Check working days and holidays (E2).
+4. Check-out: see 4.4.
+5. Send the window times and server time to the agent.
 
 ### 4.3 Agent (checkin.ps1 + install.ps1)
 
-| Cheez | Tabdeeli |
+| Item | Change |
 |---|---|
-| Triggers | Maujooda 3 + **daily 08:40 + repeat har 10 min** (duration window_close tak) |
-| Early exit | Window ke bahar ya aaj mark ho chuka ho to **bina server ko call kiye** nikal jao |
-| Clock | Server ka `server_time` se laptop clock ka farq check karo, 5 minute se zyada ho to log mein likho |
-| Offline | Server na mile to `pending.json` mein likh lo, agli dafa bhej do (E10) |
-| Activity check | Last keyboard/mouse input pichle 15 minute ke andar ho, ya session unlock ho (E1) |
+| Triggers | The existing 3 plus a repeat every 10 minutes |
+| Early exit | Exit without calling the server when there is nothing to do |
+| Clock | Compare with server time and log a difference over 5 minutes |
+| Offline | Save to `pending.json` and send later (E10) |
+| Activity check | Require keyboard or mouse input within the last 15 minutes (E1) |
 
-### 4.4 Check-out (teen tareeqe)
+### 4.4 Check-out (three options)
 
-| Tareeqa | Kaise | Faida | Nuqsan |
+| Option | How | Good | Bad |
 |---|---|---|---|
-| **1. Heartbeat (meri salah)** | Check-in ke baad har 15 min office Wi-Fi par ho to server ko ping, `last_seen_in_office_at` update. Check-out = aakhri ping | Jaldi jane wale ka bhi sahi waqt | Zyada requests (20 log x ~40 = ~800/din, shared hosting ke liye theek) |
-| 2. Sirf shaam window | 18:40 se 19:30 tak check-out ping | Bohot kam requests | **Jaldi jane wale ka check-out nahi banta** |
-| 3. Wi-Fi disconnect event | Event 8003 par ping | Real-time | Sleep ya lid band par event aksar nahi aata, bharosemand nahi |
+| **1. Heartbeat (recommended)** | While on office Wi-Fi, ping every few minutes. Check-out = last ping | Correct even for early leavers | More requests, fine for shared hosting |
+| 2. Evening window only | Ping between 18:40 and 19:30 | Very few requests | **Early leavers get no check-out** |
+| 3. Wi-Fi disconnect event | Ping on event 8003 | Real time | Often not fired on sleep or lid close |
 
-**Meri salah:** tareeqa 1 (heartbeat), aur check-out sirf tab final maana jaye jab agla din shuru ho ya office_end guzar jaye.
+### 4.5 Database changes
 
-### 4.5 Database mein tabdeeliyan
-
-| Table | Naya |
+| Table | New |
 |---|---|
-| `attendances` | `last_seen_in_office_at`, `source` (agent/manual), `note`, `edited_by` |
+| `attendances` | `source` (agent/manual), `note`, `edited_by` |
 | `holidays` | `date`, `name` |
 | `leaves` | `user_id`, `date_from`, `date_to`, `type` (leave/wfh), `status` |
-| `work_schedules` (baad mein) | har din ka start/end, shift, date range (Ramadan, Friday) |
-| `check_in_logs` | retention (90 din baad delete) |
+| `work_schedules` (later) | start/end per weekday, shift, date range (Ramadan, Friday) |
+| `check_in_logs` | retention (delete after 90 days) |
 
 ---
 
-## 5. Edge cases (poori list)
+## 5. Edge cases
 
-Severity: **H** = fori theek karna, **M** = jaldi, **L** = baad mein.
+Severity: **H** = fix now, **M** = soon, **L** = later.
 
-### Time aur calendar
+### Time and calendar
 
-| # | Scenario | Abhi kya hota hai | Sev | Hal |
+| # | Scenario | What happened | Sev | Fix |
 |---|---|---|---|---|
-| E1 | Laptop office mein **on chhor kar** chale gaye | Subah Wi-Fi/resume event par attendance ban jati hai, banda ghar par hai | **H** | Activity check (last input / unlocked session), 4.3 |
-| E2 | **Weekend ya holiday** par office mein laptop on | "Present" ban jata hai, koi working-day check nahi | **H** | Working days config + `holidays` table |
-| E3 | Raat 11:50 PM par office Wi-Fi par connect | Us din ki attendance ban jati hai | M | `WINDOW_CLOSE` |
-| E4 | Laptop ki timezone/clock galat | Agent aaj ki date galat samajhta hai, `last-checkin.txt` galat din ka | M | Server clock authoritative (M2) |
-| E5 | Ramadan, garmi/sardi ke alag office timings | Timing ek hi global `.env` setting hai | M | `work_schedules` date range ke saath |
-| E6 | Friday (Jumma) ya Saturday ka alag time | Ek hi timing | M | `work_schedules` har din ke liye |
-| E7 | Night shift ya part-time staff | Support nahi | L | Per-employee shift |
-| E8 | "Absent" ka koi record nahi | Absent = row ka na hona; reports ko working days se nikalna padta hai | M | Daily job ya report mein calculate |
+| E1 | Laptop **left switched on** in the office | Marked present next morning while the person is at home | **H** | Activity check |
+| E2 | Laptop on in the office on a **weekend or holiday** | Marked present, no working-day check | **H** | Working days + `holidays` table |
+| E3 | Connects to office Wi-Fi at 11:50 PM | Attendance created for that day | M | Window close |
+| E4 | Laptop timezone or clock is wrong | Agent uses the wrong date | M | Server clock decides (M2) |
+| E5 | Ramadan or seasonal timings | One global setting | M | `work_schedules` with date ranges |
+| E6 | Different timing on Friday or Saturday | One timing | M | Per-weekday schedule |
+| E7 | Night shift or part-time staff | Not supported | L | Per-employee shift |
+| E8 | No "absent" record | Absent means no row; reports must work it out | M | Daily job or calculate in reports |
 
-### Agent aur network
+### Agent and network
 
-| # | Scenario | Abhi kya hota hai | Sev | Hal |
+| # | Scenario | What happened | Sev | Fix |
 |---|---|---|---|---|
-| E9 | Window khulne se pehle se Wi-Fi connected | (Naye idea mein) kabhi mark nahi | **H** | Timed trigger, M1 |
-| E10 | Hostinger server 9:00 par down | Agent 6 baar x 10 sec try karke chhor deta hai. Server wapas aaye to waqt galat (late) | M | Offline queue + `client_time` (limit ke saath) |
-| E11 | Location permission band | Agent error deta hai, **sirf laptop ke local log mein**. Admin ko pata nahi | **H** | Agent error server ko report kare, admin ko "silent devices" list dikhe |
-| E12 | Windows ki language English nahi | `netsh` ke labels nahi milte, agent kuch nahi kar pata | M | WLAN API ya registry se padhna; ya docs mein "English only" likhna |
-| E13 | Ek SSID, kai BSSID (2.4/5 GHz, mesh, repeater) | Har BSSID admin ko alag add karna padta hai, naya na ho to "not office network" | **H** | "SSID-only" mode ya BSSID prefix match, aur Logs se "Add this network" button |
-| E14 | Router badla ya reset hua (BSSID badla) | **Sab ki attendance** ek saath band | M | E13 ka hal + "naya BSSID aaya" alert |
-| E15 | Agent update | Har laptop par dobara install karna padta hai (jaisa is baar network-cache ke saath) | M | Self-update (hash check ke saath) |
-| E16 | Ek device row kai laptop par enroll | Dusri enrollment pehle laptop ka token invalid kar deti hai | M | Ek laptop = ek device row (docs mein likhein) |
-| E17 | Task sirf login hone par chalta hai | Poora logoff ya shutdown par nahi chalta (theek hai) | L | Documentation |
-| E18 | Antivirus agent ko block kare | Attendance band, kisi ko pata nahi | M | Code signing + E11 (silent devices) |
+| E9 | Connected before the window opens | Never marked | **H** | Timed trigger (M1) |
+| E10 | Server down at start time | Agent gives up after a few tries; later time is recorded as late | M | Offline queue |
+| E11 | Location permission off | Error only in the laptop's local log | **H** | Report agent errors to the server |
+| E12 | Windows language is not English | `netsh` labels do not match | M | Use the WLAN API, or document "English only" |
+| E13 | One SSID, many BSSIDs (2.4/5 GHz, mesh, repeater) | Each BSSID must be added by hand | **H** | SSID-only or BSSID-prefix matching, "Add this network" button in Logs |
+| E14 | Router replaced or reset (new BSSID) | **Everyone's** attendance stops | M | As E13, plus a "new BSSID seen" alert |
+| E15 | Agent update | Each laptop must be reinstalled | M | Self-update with hash check |
+| E16 | One device record used on several laptops | A new enrollment breaks the earlier laptop's token | M | One laptop = one device record |
+| E17 | Task runs only while logged in | Does not run when logged off (fine) | L | Document it |
+| E18 | Antivirus blocks the agent | Attendance stops silently | M | Code signing + a "silent devices" list |
 
-### Security aur cheating
+### Security and cheating
 
-| # | Scenario | Abhi kya hota hai | Sev | Hal |
+| # | Scenario | What happened | Sev | Fix |
 |---|---|---|---|---|
-| E19 | Ghar par **same SSID + BSSID ka hotspot** (spoofing) | Office wali Wi-Fi ki nakal se attendance ban sakti hai | M | Public IP check on karein (E20), device token ke saath hardware binding |
-| E20 | `ATTENDANCE_CHECK_PUBLIC_IP` abhi **false** | IP check band hai | M | On karne se pehle E21, E22 theek karein |
-| E21 | Dual-stack: laptop **IPv6** se aaye | Office ka saved IP IPv4 hai, hamesha mismatch, sab reject | **H** (IP on karne par) | Kai IP / CIDR / IPv6 prefix support |
-| E22 | Hostinger proxy ke peeche `$request->ip()` galat ho | Sab ka IP wahi ek (proxy) ka dikhta hai ya mismatch | M | `bootstrap/app.php` mein trusted proxies set karein. **Pehle Logs ka IP column dekhein** ke wahi office IP aa raha hai |
-| E23 | Dynamic IP (ISP badalta rahe) | IP check on ho to ek din achanak sab reject | M | Static IP lein, ya IP check sirf "warning" rakhein |
-| E24 | Token chori / copy ho gaya | Wo token + office Wi-Fi par koi bhi mark kar sakta hai | L | Hardware binding, aur token rotate (pehle se install par hota hai) |
-| E25 | Kisi dost ka laptop office mein on | Wohi E1 | **H** | E1 |
+| E19 | Hotspot at home with the **same SSID and BSSID** | Attendance can be faked | M | Public IP check, hardware binding |
+| E20 | `ATTENDANCE_CHECK_PUBLIC_IP` is **false** | No IP check | M | Fix E21 and E22 before enabling |
+| E21 | Laptop connects over **IPv6** | Saved office IP is IPv4, so everyone is rejected | **H** (once the IP check is on) | Support several IPs / CIDR / IPv6 prefix |
+| E22 | Hosting proxy hides the real IP | IP never matches | M | Set trusted proxies. **First compare the IP column in Logs** with the office IP |
+| E23 | Office IP is dynamic | One day everyone is rejected | M | Static IP, or only warn |
+| E24 | Device token copied | Anyone with it on office Wi-Fi can check in | L | Hardware binding, token rotation |
+| E25 | Someone else turns on an absent colleague's laptop | Same as E1 | **H** | As E1 |
 
-### Server aur data
+### Server and data
 
-| # | Scenario | Abhi kya hota hai | Sev | Hal |
+| # | Scenario | What happened | Sev | Fix |
 |---|---|---|---|---|
-| E26 | Galat/bekaar token se bohot requests | **Har ek `check_in_logs` mein row banata hai** (neeche B1) | **H** | Pehle throttle, phir log |
-| E27 | `check_in_logs` badhta jata hai | Heartbeat aur "already" ke saath mahine mein hazaron rows | M | Retention job, heartbeat ko log na karein |
-| E28 | Wi-Fi/bijli kharab, banda office mein tha magar attendance nahi bani | Admin ke paas **manual entry ka koi tareeqa nahi** | **H** | Admin manual add/edit, audit trail (kisne, kab, kyun) |
-| E29 | Admin attendance row delete kare, ya database saaf ho | Agent ki local `last-checkin.txt` aaj ki date likhi rehti hai, to wo **din bhar server ko request hi nahi bhejta**. Aaj aise hi test mein attendance dobara nahi bani (confirm hua) | M | Local file ki umar 60 minute; uske baad agent server se `already_checked_in_today` poochay (P0 item 6, section 7) |
-| E30 | Leave / WFH / Eid chutti | Absent dikhta hai | M | `leaves` table, holidays |
-| E31 | Do laptop, ek employee | Pehla jeeta, dusre ka "already" | L | Theek hai, bas docs mein likhein |
-| E32 | Do request ek saath | Unique constraint se sambhal liya gaya hai | OK | Pehle se theek |
+| E26 | Many requests with bad tokens | **Each created a log row** (B1) | **H** | Throttle first, then log |
+| E27 | `check_in_logs` keeps growing | Thousands of rows a month | M | Retention job |
+| E28 | Wi-Fi or power outage, person was in the office | No way to enter attendance by hand | **H** | Manual add/edit with audit trail |
+| E29 | Attendance deleted or database cleared | Agent did not send it again that day (confirmed) | M | Fixed, see the top of this document |
+| E30 | Leave, work from home, public holiday | Shows as absent | M | `leaves` table, holidays |
+| E31 | One employee, two laptops | First one wins | L | Fine, document it |
+| E32 | Two requests at the same moment | Handled by a unique constraint | OK | Already correct |
 
 ---
 
-## 6. Current code mein confirmed bugs / risks
+## 6. Bugs and risks found in the code
 
-| # | Kahan | Masla | Asar |
+| # | Where | Problem | Effect |
 |---|---|---|---|
-| B1 | [AuthenticateDevice.php](../app/Http/Middleware/AuthenticateDevice.php) + [routes/api.php](../routes/api.php) | Auth middleware **throttle se pehle** chalta hai, aur galat token par bhi DB mein log likhta hai. Throttle sirf auth ke baad lagta hai | Koi bhi bahar se galat token bhej kar `check_in_logs` bhar sakta hai (storage aur slow admin Logs page) |
-| B2 | [CheckInController.php](../app/Http/Controllers/Api/CheckInController.php) | Time window nahi, working day nahi | E1, E2, E3 |
-| B3 | `attendances.check_out_at` | Kahin set nahi hota | Check-out feature adhoora |
-| B4 | [checkin.ps1](../agent/windows/checkin.ps1) | Laptop ki local date/clock par bharosa | E4 |
-| B5 | [checkin.ps1](../agent/windows/checkin.ps1) | Agent ke errors (location band, netsh, token rejected) sirf local log mein | E11: admin ko pata nahi chalta kisi ki attendance kyun nahi ban rahi |
-| B6 | `bootstrap/app.php` | Trusted proxies set nahi | E22 (IP check on karne par masla) |
-| B7 | `.env` config | Office hours poore system ke liye ek | E5, E6, E7 |
-| B8 | Admin panel | Attendance edit/manual add nahi | E28 |
+| B1 | [AuthenticateDevice.php](../app/Http/Middleware/AuthenticateDevice.php) + [routes/api.php](../routes/api.php) | Auth ran **before** the throttle and logged every bad token | Anyone could fill `check_in_logs` |
+| B2 | [CheckInController.php](../app/Http/Controllers/Api/CheckInController.php) | No time window, no working-day check | E1, E2, E3 |
+| B3 | `attendances.check_out_at` | Never set | No check-out |
+| B4 | [checkin.ps1](../agent/windows/checkin.ps1) | Trusts the laptop's date | E4 |
+| B5 | [checkin.ps1](../agent/windows/checkin.ps1) | Errors only in the local log | Admin cannot see why attendance is missing |
+| B6 | `bootstrap/app.php` | No trusted proxies | E22 |
+| B7 | `.env` config | One set of office hours for everyone | E5, E6, E7 |
+| B8 | Admin panel | No manual add or edit | E28 |
 
 ---
 
-## 7. Improvements ki tarteeb
+## 7. Order of improvements
 
-### P0: pehle (chhote aur zaroori)
+### P0: first (small and important)
 
-1. **B1:** throttle ko auth se pehle karein, galat token ke logs par rate limit.
-2. **Server window** (`WINDOW_OPEN`/`CLOSE`) + `outside_window` result.
-3. **Working days aur holidays** (E2).
-4. **Agent mein timed trigger** 8:40 + repeat 10 min (M1).
-5. **Admin manual attendance** + audit (E28).
-6. **Agent ki local state ko server se verify karna (E29):**
-   - `last-checkin.txt` sirf **60 minute** valid maani jaye.
-   - Uske baad agent server se poochay. `/api/agent/networks` ke jawab mein `already_checked_in_today` (true/false) aaye.
-   - Server "false" kahe to agent dobara check-in bheje. Isse attendance delete ya database saaf hone par agent ek ghante ke andar khud theek ho jata hai.
-   - Server par naye kisi table ki zaroorat nahi, sirf ek field. Agent badalne par har laptop par dobara install karna hoga (E15).
+1. Throttle before auth and limit bad-token logging (B1).
+2. Server-side check-in window.
+3. Working days and holidays (E2).
+4. Timed trigger in the agent (M1).
+5. Manual attendance with audit (E28).
+6. Verify the agent's local state with the server (E29).
 
-### P1: uske baad
+### P1: next
 
-6. Activity check (E1) aur agent errors server tak (E11), admin ko **"silent devices"** list.
-7. Check-out heartbeat (4.4, tareeqa 1).
-8. SSID-only / BSSID-prefix mode aur Logs se "Add this network" (E13).
-9. Dashboard: "9:15 tak kaun nahi aaya", monthly CSV export.
-10. Leaves / WFH.
+7. Activity check (E1) and agent errors on the server (E11), with a "silent devices" list.
+8. Check-out heartbeat (4.4, option 1).
+9. SSID-only / BSSID-prefix matching and "Add this network" (E13).
+10. Dashboard "who has not arrived yet", monthly CSV export.
+11. Leaves and work from home.
 
-### P2: jab zaroorat ho
+### P2: when needed
 
-11. Work schedules (Ramadan, Friday, shifts).
-12. Agent self-update, code signing.
-13. Kai branch (pehle bataye gaye branch/group wali cheez).
-14. IP check (kai IP/IPv6 ke saath), hardware binding.
+12. Work schedules (Ramadan, Friday, shifts).
+13. Agent self-update, code signing.
+14. Several branches (assign networks and employees to a branch).
+15. IP check (several IPs / IPv6), hardware binding.
 
 ---
 
-## 8. Test checklist (har tabdeeli ke baad)
+## 8. Test checklist
 
-| Test | Umeed |
+| Test | Expected |
 |---|---|
-| 8:30 par office Wi-Fi connect, 8:40 ka intezaar | 8:40 ke baad (10 min ke andar) attendance bane, "On time" |
-| 8:50 par connect | On time |
-| 9:10 par connect | On time (grace) |
-| 9:30 par connect | Late 30 min |
-| Mark ke baad dobara connect/reconnect | Server ko request nahi jati, log mein "Already checked in" |
-| Window band hone ke baad connect | `outside_window` Logs mein |
-| Sunday / holiday par connect | `non_working_day`, attendance nahi |
-| Laptop ki clock 1 ghanta aage | Server ka faisla chale, mismatch ka log |
-| Server band kar ke connect, phir chalu | Baad mein attendance ban jaye, sahi waqt ke saath |
-| Location permission band | Admin ko "silent device" dikhe |
-| Galat token 1000 baar | Throttle lage, `check_in_logs` mein hazaron row na banein |
-| Dusra BSSID (5 GHz) | Match ho (E13 ke hal ke baad) |
-| Laptop lock rakh kar office mein chhoden | Attendance **na** bane (E1 ke hal ke baad) |
+| Connect before the window opens and wait | Marked within 10 minutes of opening |
+| Connect shortly before start time | On time |
+| Connect within the grace period | On time |
+| Connect after the grace period | Late |
+| Reconnect after being marked | No second attendance |
+| Connect after the window closes | "Outside office hours" in Logs |
+| Connect on Sunday or a holiday | No attendance |
+| Laptop clock one hour ahead | Server time decides |
+| Server down, then back | Attendance recorded afterwards |
+| Location permission off | Admin sees the error |
+| 1000 requests with bad tokens | Throttled, log does not fill up |
+| Second BSSID (5 GHz) | Matches (after the E13 fix) |
+| Locked laptop left in the office | **No** attendance |
 
 ---
 
-## 9. Faisle jo aapko karne hain
+## 9. Open decisions
 
-1. **Shaam wale hissay ka matlab check-out hai?** Agar haan, to heartbeat (meri salah) ya sirf shaam ki window?
-2. **Window 8:40 se kab tak?** (office end tak, ya dopehar tak aur uske baad "bohot late" flag?)
-3. **Window se pehle** (8:40 se pehle) aane wale: option A (8:40 par mark) theek hai?
-4. **Weekend aur holidays:** kaunse din office band hai (Sat/Sun? sirf Sun?), aur holidays kaun dega (admin manual list)?
-5. **Laptop on chhor kar jana** ko rokna chahte hain? (activity check lagane se kuch employees ko "lock hone par attendance nahi" wala ehsaas ho sakta hai)
-6. **IP check** abhi on karein ya baad mein (E19 se E23 padh kar)?
-
-Inke jawab milte hi P0 ki list par kaam shuru ho sakta hai.
+1. Which holidays is the office closed, and who maintains the list?
+2. Should leave and work-from-home be recorded?
+3. Should the public IP check be turned on (read E19 to E23 first)?
