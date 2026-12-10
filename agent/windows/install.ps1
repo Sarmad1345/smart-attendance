@@ -79,7 +79,7 @@ try {
 }
 
 # 2. Scheduled task
-$taskArgs = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File &quot;$Script&quot;"
+$taskArgs = "--headless powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File &quot;$Script&quot;"
 
 function New-EventTriggerXml([string]$Log, [int]$EventId) {
     $query = "<QueryList><Query Id=`"0`" Path=`"$Log`"><Select Path=`"$Log`">*[System[(EventID=$EventId)]]</Select></Query></QueryList>"
@@ -94,6 +94,7 @@ $taskXml = @"
     <Description>Checks in to Smart Attendance when this laptop connects to the office Wi-Fi.</Description>
   </RegistrationInfo>
   <Triggers>
+    <TimeTrigger><Repetition><Interval>PT10M</Interval></Repetition><StartBoundary>2026-01-01T00:00:00</StartBoundary><Enabled>true</Enabled></TimeTrigger>
     <LogonTrigger><Enabled>true</Enabled><UserId>$user</UserId><Delay>PT30S</Delay></LogonTrigger>
     $(New-EventTriggerXml 'Microsoft-Windows-WLAN-AutoConfig/Operational' 8001)
     $(New-EventTriggerXml 'Microsoft-Windows-NetworkProfile/Operational' 10000)
@@ -113,7 +114,7 @@ $taskXml = @"
   </Settings>
   <Actions Context="Author">
     <Exec>
-      <Command>powershell.exe</Command>
+      <Command>conhost.exe</Command>
       <Arguments>$taskArgs</Arguments>
     </Exec>
   </Actions>
