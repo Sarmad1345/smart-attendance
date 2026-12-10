@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Attendance;
 use App\Models\Device;
 use App\Models\OfficeNetwork;
 use Illuminate\Http\JsonResponse;
@@ -45,6 +46,9 @@ class AgentNetworkController extends Controller
             'office' => $office,
             'home' => $home,
             'synced_at' => now()->toIso8601String(),
+            'checked_in_today' => Attendance::where('user_id', $device->user_id)
+                ->whereDate('date', now(config('attendance.timezone'))->toDateString())
+                ->exists(),
         ]);
     }
 }

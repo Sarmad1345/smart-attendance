@@ -14,6 +14,8 @@ interface EmployeeRow {
     email: string;
     employee_code: string | null;
     devices_count: number;
+    timing: string;
+    custom_timing: boolean;
 }
 
 const props = defineProps<{
@@ -60,6 +62,7 @@ const destroy = (employee: EmployeeRow) => {
                             <th class="px-4 py-3 font-medium">Name</th>
                             <th class="px-4 py-3 font-medium">Email</th>
                             <th class="px-4 py-3 font-medium">Code</th>
+                            <th class="px-4 py-3 font-medium">Office timing</th>
                             <th class="px-4 py-3 font-medium">Devices</th>
                             <th class="px-4 py-3"><span class="sr-only">Actions</span></th>
                         </tr>
@@ -69,6 +72,9 @@ const destroy = (employee: EmployeeRow) => {
                             <td class="px-4 py-3 font-medium">{{ employee.name }}</td>
                             <td class="px-4 py-3 text-muted-foreground">{{ employee.email }}</td>
                             <td class="px-4 py-3">{{ employee.employee_code ?? '-' }}</td>
+                            <td class="whitespace-nowrap px-4 py-3" :class="{ 'text-muted-foreground': !employee.custom_timing }">
+                                {{ employee.timing }}
+                            </td>
                             <td class="px-4 py-3 tabular-nums">{{ employee.devices_count }}</td>
                             <td class="px-4 py-3">
                                 <div class="flex justify-end gap-1">
@@ -84,7 +90,7 @@ const destroy = (employee: EmployeeRow) => {
                             </td>
                         </tr>
                         <tr v-if="employees.data.length === 0">
-                            <td colspan="5" class="px-4 py-10 text-center text-muted-foreground">No employees found.</td>
+                            <td colspan="6" class="px-4 py-10 text-center text-muted-foreground">No employees found.</td>
                         </tr>
                     </tbody>
                 </table>

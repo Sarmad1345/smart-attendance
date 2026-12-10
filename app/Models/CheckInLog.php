@@ -22,6 +22,10 @@ class CheckInLog extends Model
 
     public const WRONG_IP = 'wrong_ip';
 
+    public const OUTSIDE_HOURS = 'outside_hours';
+
+    public const AGENT_ERROR = 'agent_error';
+
     public const VALIDATION_ERROR = 'validation_error';
 
     protected $fillable = [

@@ -12,8 +12,14 @@ return [
     | Office hours (24h, HH:MM, in the office timezone).
     | A check-in after office_start + grace_minutes is marked late.
     */
-    'office_start' => env('ATTENDANCE_OFFICE_START', '09:00'),
+    'office_start' => env('ATTENDANCE_OFFICE_START', '10:00'),
     'office_end' => env('ATTENDANCE_OFFICE_END', '19:00'),
+    /*
+    | New check-ins are accepted from this many minutes before the employee's
+    | start time until their end time. Sunday is always off; Saturday is per employee.
+    */
+    'early_minutes' => (int) env('ATTENDANCE_EARLY_MINUTES', 60),
+
     'grace_minutes' => (int) env('ATTENDANCE_GRACE_MINUTES', 15),
 
     /*
