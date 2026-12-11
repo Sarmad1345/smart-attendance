@@ -1,0 +1,24 @@
+meta {
+  name: Networks
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/api/agent/networks
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{device_token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Active office networks and this employee's Home networks, which the agent caches.
+  Also returns synced_at and checked_in_today.
+}

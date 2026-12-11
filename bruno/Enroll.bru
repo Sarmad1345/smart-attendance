@@ -1,0 +1,27 @@
+meta {
+  name: Enroll
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url}}/api/enroll
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "code": "PASTE-ENROLLMENT-CODE"
+  }
+}
+
+docs {
+  Exchanges a one-time install code (valid 15 minutes) for a new device token.
+  The code is used up by this call, and the device's old token stops working.
+  Copy the returned token into the device_token secret of the environment; never into a file.
+}

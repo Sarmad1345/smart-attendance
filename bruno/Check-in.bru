@@ -1,0 +1,31 @@
+meta {
+  name: Check-in
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/api/attendance/check-in
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{device_token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "ssid": "{{ssid}}",
+    "bssid": "{{bssid}}"
+  }
+}
+
+docs {
+  First call of the day returns 201; later calls return 200 with the same check-in.
+  Optional `receipt` (from an earlier response) restores a lost row with its original time.
+}
