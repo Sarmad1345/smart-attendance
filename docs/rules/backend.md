@@ -131,8 +131,7 @@ Installed laptops cannot be updated automatically, so existing endpoints must ke
 - Use `dateTime` for event times (not `timestamp`, which some MySQL setups auto-update).
 - Never run `migrate:fresh`, `db:wipe` or `db:seed` on the live server.
 
-## 13. Style and tests
+## 13. Style
 
 - Run `vendor/bin/pint --dirty` after changing PHP.
 - Type hints and return types on every method.
-- Every new rule or endpoint gets a feature test. Never run tests against a real database.
