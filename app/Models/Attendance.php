@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -130,6 +131,13 @@ class Attendance extends Model
 
         return $fmt($user?->officeStart() ?? config('attendance.office_start'))
             .' – '.$fmt($user?->officeEnd() ?? config('attendance.office_end'));
+    }
+
+    /** This employee's row for today, by the office calendar. */
+    public function scopeTodayFor(Builder $query, int $userId): void
+    {
+        $query->where('user_id', $userId)
+            ->whereDate('date', now(config('attendance.timezone'))->toDateString());
     }
 
     public function user(): BelongsTo

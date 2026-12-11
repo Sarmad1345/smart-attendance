@@ -1,6 +1,6 @@
 # Refactor plan: applying the rules to the current code
 
-> Status: draft for review. Nothing here has been done yet.
+> Status: draft for review. Only step 3 is done.
 
 ## Where the code is today
 
@@ -31,7 +31,7 @@ This comes first because it protects every later step.
 - Attendance history is kept.
 - A deleted employee or device can no longer log in or check in.
 
-### Step 3: Agent API
+### Step 3: Agent API (done)
 
 | Now | After |
 |---|---|
