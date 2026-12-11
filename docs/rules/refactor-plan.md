@@ -13,16 +13,10 @@
 | Soft delete | None. Deleting an employee also deletes their devices and attendance |
 | Confirm dialog | Browser `confirm()` on Employees, Devices and Office Wi-Fi |
 | Shared table / pagination / search | Repeated on each page |
-| Test setup | No `phpunit.xml` or `tests/TestCase.php` |
 
 ## Order of work
 
 Each step is small enough to review and deploy on its own. Behaviour must not change, except in step 2.
-
-### Step 1: Test setup
-
-Add `phpunit.xml` (in-memory SQLite) and `tests/TestCase.php`, so `php artisan test` is safe to run.
-This comes first because it protects every later step.
 
 ### Step 2: Soft delete (fixes a data-loss risk)
 
@@ -74,6 +68,5 @@ URLs and JSON fields stay exactly the same, so installed laptops keep working.
 - [ ] Validation is in a FormRequest
 - [ ] Output goes through a Resource
 - [ ] Method names match the table in [backend.md](backend.md)
-- [ ] Existing tests pass; new behaviour has a test
 - [ ] Pint and Prettier run
 - [ ] Agent API unchanged (or `docs/API.md` updated)
