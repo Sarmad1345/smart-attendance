@@ -67,7 +67,6 @@ Create and Edit always share one form component.
 
 - **Always ask first, with a `ConfirmDialog` component.** Never use the browser's `confirm()`, and never delete on a single click.
 - The message says what will happen and whether it can be undone.
-- Soft-deleted rows show a Restore button.
 
 ## 6. Feedback
 
