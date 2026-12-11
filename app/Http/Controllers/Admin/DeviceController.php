@@ -9,7 +9,6 @@ use App\Models\DeviceEnrollment;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -31,6 +30,8 @@ class DeviceController extends Controller
                     'employee' => $d->user->name,
                     'employee_code' => $d->user->employee_code,
                     'last_seen' => $d->last_seen_at?->timezone($tz)->format('d M Y, h:i A'),
+                    'error' => $d->agent_error,
+                    'error_at' => $d->agent_error_at?->timezone($tz)->format('d M, h:i A'),
                 ]),
             'employees' => User::where('role', Role::Employee)->orderBy('name')->get(['id', 'name', 'employee_code']),
             'enrollTtlMinutes' => (int) config('attendance.enroll_ttl_minutes', 15),
@@ -44,11 +45,9 @@ class DeviceController extends Controller
             'name' => ['required', 'string', 'max:255'],
         ]);
 
-        [$device, $token] = Device::register(User::findOrFail($data['user_id']), $data['name']);
+        [$device] = Device::register(User::findOrFail($data['user_id']), $data['name']);
 
-        return back()
-            ->with('success', "Device {$device->name} registered. Copy the token now, it will not be shown again.")
-            ->with('deviceToken', $token);
+        return $this->withInstallCommand($device, "Device {$device->name} registered.");
     }
 
     public function update(Request $request, Device $device): RedirectResponse
@@ -60,25 +59,9 @@ class DeviceController extends Controller
         return back()->with('success', $device->is_active ? 'Device activated.' : 'Device deactivated.');
     }
 
-    public function regenerateToken(Device $device): RedirectResponse
-    {
-        $token = Str::random(48);
-        $device->token_hash = Device::hashToken($token);
-        $device->save();
-
-        return back()
-            ->with('success', "New token for {$device->name}. The old token no longer works.")
-            ->with('deviceToken', $token);
-    }
-
     public function enrollment(Device $device): RedirectResponse
     {
-        $enrollment = DeviceEnrollment::newCodeFor($device);
-        $command = 'irm '.rtrim((string) config('app.url'), '/').'/enroll/'.$enrollment->code.' | iex';
-
-        return back()
-            ->with('success', 'Install command ready. It expires in '.config('attendance.enroll_ttl_minutes').' minutes.')
-            ->with('installCommand', $command);
+        return $this->withInstallCommand($device, 'Install command ready.');
     }
 
     public function destroy(Device $device): RedirectResponse
@@ -86,5 +69,16 @@ class DeviceController extends Controller
         $device->delete();
 
         return back()->with('success', 'Device removed.');
+    }
+
+    /** Go back with a fresh one-line install command for this device. */
+    private function withInstallCommand(Device $device, string $message): RedirectResponse
+    {
+        $enrollment = DeviceEnrollment::newCodeFor($device);
+        $command = 'irm '.rtrim((string) config('app.url'), '/').'/enroll/'.$enrollment->code.' | iex';
+
+        return back()
+            ->with('success', $message.' The command expires in '.config('attendance.enroll_ttl_minutes').' minutes.')
+            ->with('installCommand', $command);
     }
 }

@@ -10,7 +10,15 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Add employee', href: route('admin.employees.create') },
 ];
 
-const form = useForm<EmployeeFormData>({ name: '', email: '', employee_code: '', password: '' });
+const form = useForm<EmployeeFormData>({
+    name: '',
+    email: '',
+    employee_code: '',
+    shift_start: '',
+    shift_end: '',
+    works_saturday: true,
+    password: '',
+});
 
 const submit = () => form.post(route('admin.employees.store'));
 </script>

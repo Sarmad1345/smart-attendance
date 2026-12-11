@@ -25,6 +25,7 @@ class Device extends Model
         return [
             'is_active' => 'boolean',
             'last_seen_at' => 'datetime',
+            'agent_error_at' => 'datetime',
         ];
     }
 

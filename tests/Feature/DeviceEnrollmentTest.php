@@ -31,6 +31,30 @@ class DeviceEnrollmentTest extends TestCase
         return [$employee, $device, $plainToken];
     }
 
+    public function test_registering_a_device_shows_the_install_command(): void
+    {
+        $employee = User::factory()->create(['role' => Role::Employee]);
+
+        $this->actingAs($this->createAdmin())
+            ->post(route('admin.devices.store'), ['user_id' => $employee->id, 'name' => 'ThinkPad'])
+            ->assertRedirect()
+            ->assertSessionHas('installCommand')
+            ->assertSessionMissing('deviceToken');
+    }
+
+    public function test_employee_code_is_generated_when_left_empty(): void
+    {
+        $admin = $this->createAdmin();
+        User::factory()->create(['role' => Role::Employee, 'employee_code' => 'EMP-007']);
+        $form = fn (string $email, string $code) => ['name' => 'A', 'email' => $email, 'employee_code' => $code, 'password' => 'secret-pass-123'];
+
+        $this->actingAs($admin)->post(route('admin.employees.store'), $form('auto@example.com', ''))->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post(route('admin.employees.store'), $form('own@example.com', 'HR-1'))->assertSessionHasNoErrors();
+
+        $this->assertSame('EMP-008', User::where('email', 'auto@example.com')->value('employee_code'));
+        $this->assertSame('HR-1', User::where('email', 'own@example.com')->value('employee_code'));
+    }
+
     public function test_admin_can_generate_one_line_install_command_and_previous_unused_code_is_replaced(): void
     {
         config(['app.url' => 'https://attendance.example.com/']);
@@ -120,6 +144,9 @@ class DeviceEnrollmentTest extends TestCase
 
     public function test_enroll_exchange_rotates_token_marks_consumed_and_invalidates_old_token(): void
     {
+        // A Friday morning, inside office hours.
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-11 10:00', 'Asia/Karachi')->utc());
+
         config(['app.url' => 'https://attendance.example.com', 'attendance.check_public_ip' => false]);
         [, $device, $oldToken] = $this->createEmployeeDevice();
         OfficeNetwork::create([

@@ -6,6 +6,7 @@ use App\Models\CheckInLog;
 use App\Models\Device;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -21,15 +22,16 @@ class AuthenticateDevice
         $device = $token ? Device::findActiveByToken($token) : null;
 
         if (! $device) {
-            // No device, so user_id/device_id stay null; still useful to see a bad token coming in.
-            CheckInLog::record([
+            // Still useful to see a bad token coming in, but only a few per address per hour,
+            // so nobody can fill the database by sending junk.
+            RateLimiter::attempt('bad-token-log:'.$request->ip(), 5, fn () => CheckInLog::record([
                 'ssid' => Str::limit((string) $request->input('ssid'), 64, ''),
                 'bssid' => Str::limit((string) $request->input('bssid'), 64, ''),
                 'ip_address' => $request->ip(),
                 'status' => 401,
                 'result' => CheckInLog::INVALID_TOKEN,
                 'message' => $token ? 'Token not found or device disabled.' : 'No token sent.',
-            ]);
+            ]), 3600);
 
             return response()->json(['message' => 'Invalid or inactive device token.'], 401);
         }

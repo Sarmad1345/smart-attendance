@@ -164,7 +164,7 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 .\install.ps1
 ```
 
-The installer asks for the **server URL** and the **device token** (from **New token**); paste them and press Enter. The first line only allows scripts in this PowerShell window and changes nothing permanently.
+The installer asks for the **server URL** and the **device token** (manual method only; the one-line install command above sets this up by itself); paste them and press Enter. The first line only allows scripts in this PowerShell window and changes nothing permanently.
 
 **Local testing** (server in WSL on the same laptop, test token from the seeder):
 
@@ -255,7 +255,7 @@ Get-Content $env:LOCALAPPDATA\SmartAttendance\checkin.log -Tail 20
 | --- | --- | --- |
 | `Checked in.` / `Already checked in today` | All good | Nothing |
 | `Not an office network` (403) | The Wi-Fi is not in the Office Wi-Fi list, or the public IP does not match | Check the SSID/BSSID in the admin panel |
-| `Device token rejected` (401) | Wrong token, device disabled, or a new token was made | Get a new token from the admin and run `install.ps1` again |
+| `Device token rejected` (401) | Wrong token, device disabled, or a new token was made | Ask the admin for a new install command and run it |
 | `Server not reachable yet` | No internet or the server is down | Retries on its own; check that the server is running |
 | `Windows blocked Wi-Fi details` | Location permission is off | See step 3.1 |
 

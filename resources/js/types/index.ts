@@ -22,7 +22,6 @@ export interface SharedData {
     auth: Auth;
     flash: {
         success: string | null;
-        deviceToken: string | null;
         installCommand: string | null;
     };
     ziggy: {
@@ -58,6 +57,9 @@ export interface EmployeeFormData {
     name: string;
     email: string;
     employee_code: string;
+    shift_start: string;
+    shift_end: string;
+    works_saturday: boolean;
     password: string;
 }
 

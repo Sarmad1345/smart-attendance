@@ -21,6 +21,7 @@
 
 .PARAMETER Force
     Refresh network cache and call the server even if this laptop already checked in today.
+
 #>
 param(
     [string]$ConfigPath = (Join-Path $env:LOCALAPPDATA 'SmartAttendance\config.json'),
@@ -34,10 +35,12 @@ $AppDir       = Split-Path -Parent $ConfigPath
 $LogPath      = Join-Path $AppDir 'checkin.log'
 $StatePath    = Join-Path $AppDir 'last-checkin.txt'
 $NetworksPath = Join-Path $AppDir 'networks.json'
+$ReceiptPath  = Join-Path $AppDir 'receipt.txt'   # server-signed original check-in time
 
 $MaxAttempts  = 6    # Wi-Fi/DNS may need a moment right after connecting
 $RetrySeconds = 10
 $SyncTtlHours = 6
+$IdleLimitMinutes = 15     # no keyboard/mouse for this long = nobody is at the laptop
 
 function Write-Log([string]$Message) {
     $line = '{0}  {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message
@@ -116,11 +119,60 @@ function Find-MatchingNetwork($Entries, $Wifi) {
     return $null
 }
 
+function Get-IdleMinutes {
+    # Minutes since the last keyboard or mouse input; 0 if Windows cannot tell.
+    try {
+        if (-not ('SaIdle' -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class SaIdle {
+    [StructLayout(LayoutKind.Sequential)] struct Info { public uint size; public uint time; }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref Info info);
+    public static double Minutes() {
+        Info i = new Info();
+        i.size = (uint)Marshal.SizeOf(i);
+        if (!GetLastInputInfo(ref i)) return 0;
+        return unchecked((uint)Environment.TickCount - i.time) / 60000.0;
+    }
+}
+'@
+        }
+        return [SaIdle]::Minutes()
+    } catch {
+        return 0
+    }
+}
+
+function Send-Heartbeat($Config, $Wifi) {
+    # "Still in the office". Returns $true / $false = does the server have today's attendance,
+    # or $null if it could not be asked (offline, not office Wi-Fi, older server).
+    $uri = $Config.serverUrl.TrimEnd('/') + '/api/attendance/heartbeat'
+    $headers = @{ Authorization = 'Bearer ' + $Config.token; Accept = 'application/json' }
+    try {
+        $resp = Invoke-RestMethod -Uri $uri -Method Post -Headers $headers -Body @{ ssid = $Wifi.Ssid; bssid = $Wifi.Bssid } -TimeoutSec 15
+        return [bool]$resp.checked_in_today
+    } catch {
+        return $null
+    }
+}
+
+function Send-AgentError($Config, [string]$Message) {
+    # So the admin can see why this laptop is not checking in. Best effort only.
+    try {
+        $uri = $Config.serverUrl.TrimEnd('/') + '/api/agent/error'
+        $headers = @{ Authorization = 'Bearer ' + $Config.token; Accept = 'application/json' }
+        if ($Message.Length -gt 500) { $Message = $Message.Substring(0, 500) }
+        Invoke-RestMethod -Uri $uri -Method Post -Headers $headers -Body @{ error = $Message } -TimeoutSec 15 | Out-Null
+    } catch { }
+}
+
 function Send-CheckIn($Config, $Wifi) {
     # Returns @{ Status = <int>; Body = <string> }
     $uri = $Config.serverUrl.TrimEnd('/') + '/api/attendance/check-in'
     $headers = @{ Authorization = 'Bearer ' + $Config.token; Accept = 'application/json' }
     $body = @{ ssid = $Wifi.Ssid; bssid = $Wifi.Bssid }
+    if (Test-Path $ReceiptPath) { $body.receipt = (Get-Content $ReceiptPath -Raw).Trim() }
 
     try {
         $response = Invoke-WebRequest -Uri $uri -Method Post -Headers $headers -Body $body -UseBasicParsing -TimeoutSec 20
@@ -141,9 +193,19 @@ try {
     if (-not $config.serverUrl -or -not $config.token) { throw 'config.json needs "serverUrl" and "token".' }
 
     $today = Get-Date -Format 'yyyy-MM-dd'
-    if (-not $Force -and (Test-Path $StatePath) -and ((Get-Content $StatePath -Raw).Trim() -eq $today)) {
-        Write-Log 'Already checked in today, nothing to do.'
-        exit 0
+    # A laptop left switched on with nobody there must not check in, or push the check-out later.
+    if (-not $Force -and (Get-IdleMinutes) -ge $IdleLimitMinutes) { exit 0 }
+
+    $doneToday = (Test-Path $StatePath) -and ((Get-Content $StatePath -Raw).Trim() -eq $today)
+    if ($doneToday -and -not $Force) {
+        # Already checked in: just report "still here" (this becomes the check-out time).
+        $wifi = Get-CurrentWifi
+        if ($null -eq $wifi) { exit 0 }
+        $cache = Get-NetworkCache
+        if ($null -ne $cache -and $null -eq (Find-MatchingNetwork $cache.office $wifi)) { exit 0 }
+
+        if ((Send-Heartbeat $config $wifi) -ne $false) { exit 0 }
+        Write-Log "Today's attendance is missing on the server, sending it again."
     }
 
     for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
@@ -180,11 +242,17 @@ try {
                 { $_ -in 200, 201 } {
                     Write-Log "Checked in. $summary"
                     Set-Content -Path $StatePath -Value $today -Encoding UTF8
+                    try {
+                        $receipt = ($result.Body | ConvertFrom-Json).receipt
+                        if ($receipt) { Set-Content -Path $ReceiptPath -Value $receipt -Encoding ASCII }
+                    } catch { }
                     exit 0
                 }
                 401 { Write-Log "Device token rejected. Ask the admin for a new token. $summary"; exit 2 }
                 403 {
-                    if ($result.Body -match 'home_network') {
+                    if ($result.Body -match 'outside_hours') {
+                        Write-Log "Not office time, no check-in. $summary"
+                    } elseif ($result.Body -match 'home_network') {
                         Update-NetworkCache $config | Out-Null
                         Write-Log "Home Wi-Fi detected by server; cached locally and skipped. $summary"
                     } else {
@@ -204,5 +272,6 @@ try {
     exit 1
 } catch {
     Write-Log "Error: $($_.Exception.Message)"
+    if ($config.serverUrl -and $config.token) { Send-AgentError $config $_.Exception.Message }
     exit 1
 }
