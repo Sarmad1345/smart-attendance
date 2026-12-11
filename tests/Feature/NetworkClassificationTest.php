@@ -175,6 +175,9 @@ class NetworkClassificationTest extends TestCase
 
     public function test_check_in_accepts_secondary_and_backup_networks_but_rejects_home_networks(): void
     {
+        // A Friday morning, inside office hours.
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-11 10:00', 'Asia/Karachi')->utc());
+
         config(['attendance.check_public_ip' => false]);
 
         $employee = User::factory()->create(['role' => Role::Employee]);
