@@ -2,39 +2,28 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\Role;
 use App\Http\Controllers\Controller;
-use App\Models\Attendance;
+use App\Http\Requests\Admin\StoreEmployeeRequest;
+use App\Http\Requests\Admin\UpdateEmployeeRequest;
+use App\Http\Resources\EmployeeCollection;
+use App\Http\Resources\EmployeeFormResource;
 use App\Models\User;
+use App\Services\EmployeeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class EmployeeController extends Controller
 {
+    public function __construct(private readonly EmployeeService $employees) {}
+
     public function index(Request $request): Response
     {
         $search = $request->string('search')->trim()->toString();
 
-        $employees = User::where('role', Role::Employee)
-            ->when($search, fn ($q) => $q->where(fn ($q) => $q
-                ->where('name', 'like', "%{$search}%")
-                ->orWhere('email', 'like', "%{$search}%")
-                ->orWhere('employee_code', 'like', "%{$search}%")))
-            ->withCount('devices')
-            ->orderBy('name')
-            ->paginate(15)
-            ->withQueryString()
-            ->through(fn (User $user) => $user->toArray() + [
-                'timing' => Attendance::officeHoursLabel($user).($user->works_saturday ? '' : ' · Sat off'),
-                'custom_timing' => (bool) ($user->shift_start || $user->shift_end),
-            ]);
-
         return Inertia::render('admin/employees/Index', [
-            'employees' => $employees,
+            'employees' => new EmployeeCollection($this->employees->getListings(['search' => $search])),
             'search' => $search,
         ]);
     }
@@ -44,67 +33,31 @@ class EmployeeController extends Controller
         return Inertia::render('admin/employees/Create');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreEmployeeRequest $request): RedirectResponse
     {
-        $data = $this->validated($request);
-        $data['employee_code'] = ($data['employee_code'] ?? null) ?: User::nextEmployeeCode();
-
-        $employee = new User($data);
-        $employee->forceFill(['role' => Role::Employee, 'email_verified_at' => now()])->save();
+        $employee = $this->employees->createItem($request->validated(), $request->user());
 
         return to_route('admin.employees.index')->with('success', "Employee {$employee->name} added.");
     }
 
     public function edit(User $employee): Response
     {
-        $this->ensureEmployee($employee);
-
         return Inertia::render('admin/employees/Edit', [
-            'employee' => $employee->only('id', 'name', 'email', 'employee_code', 'shift_start', 'shift_end', 'works_saturday'),
+            'employee' => new EmployeeFormResource($employee),
         ]);
     }
 
-    public function update(Request $request, User $employee): RedirectResponse
+    public function update(UpdateEmployeeRequest $request, User $employee): RedirectResponse
     {
-        $this->ensureEmployee($employee);
-
-        $data = $this->validated($request, $employee);
-        if (blank($data['password'] ?? null)) {
-            unset($data['password']);
-        }
-        // Left empty: keep the current code, or make one if there is none yet.
-        $data['employee_code'] = ($data['employee_code'] ?? null) ?: ($employee->employee_code ?: User::nextEmployeeCode());
-
-        $employee->update($data);
+        $this->employees->updateItem($employee, $request->validated(), $request->user());
 
         return to_route('admin.employees.index')->with('success', "Employee {$employee->name} updated.");
     }
 
-    public function destroy(User $employee): RedirectResponse
+    public function destroy(Request $request, User $employee): RedirectResponse
     {
-        $this->ensureEmployee($employee);
-
-        $employee->delete();
+        $this->employees->deleteItem($employee, $request->user());
 
         return to_route('admin.employees.index')->with('success', "Employee {$employee->name} deleted.");
-    }
-
-    private function validated(Request $request, ?User $employee = null): array
-    {
-        return $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($employee)],
-            'employee_code' => ['nullable', 'string', 'max:50', Rule::unique('users')->ignore($employee)],
-            'shift_start' => ['nullable', 'date_format:H:i'],
-            'shift_end' => ['nullable', 'date_format:H:i'],
-            'works_saturday' => ['sometimes', 'boolean'],
-            'password' => [$employee ? 'nullable' : 'required', 'string', Password::defaults()],
-        ]);
-    }
-
-    /** This controller only manages employees, never admin accounts. */
-    private function ensureEmployee(User $user): void
-    {
-        abort_unless($user->role === Role::Employee, 404);
     }
 }
