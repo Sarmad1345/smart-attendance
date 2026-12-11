@@ -63,6 +63,16 @@ export interface EmployeeFormData {
     password: string;
 }
 
+export interface EmployeeRow {
+    id: number;
+    name: string;
+    email: string;
+    employee_code: string | null;
+    devices_count: number;
+    timing: string;
+    custom_timing: boolean;
+}
+
 export interface Paginated<T> {
     data: T[];
     links: { url: string | null; label: string; active: boolean }[];
