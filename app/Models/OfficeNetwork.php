@@ -61,6 +61,11 @@ class OfficeNetwork extends Model
         $query->where('type', NetworkType::Home->value);
     }
 
+    public function scopeMatching(Builder $query, string $ssid, string $bssid): void
+    {
+        $query->where('ssid', $ssid)->where('bssid', static::normalizeBssid($bssid));
+    }
+
     public function scopeForUser(Builder $query, int $userId): void
     {
         $query->where(fn (Builder $q) => $q->whereNull('user_id')->orWhere('user_id', $userId));

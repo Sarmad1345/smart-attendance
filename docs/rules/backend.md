@@ -60,6 +60,7 @@ If the same `where` chain appears twice, make it a scope.
 ## 5. Output goes through an API Resource
 
 - Location: `app/Http/Resources/`, e.g. `EmployeeResource`, `AttendanceResource`.
+- Lists use a `ResourceCollection` class, e.g. `EmployeeCollection`.
 - Use it for Inertia props too, instead of building arrays with `map()` in the controller.
 - Return **only the fields the page or the agent actually reads**.
 - Format dates and times (office timezone) inside the resource, in one place.
