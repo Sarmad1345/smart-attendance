@@ -2,10 +2,18 @@
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { type AttendanceFilters, type AttendanceRow, type AttendanceSummaryRow, type BreadcrumbItem, type EmployeeOption } from '@/types';
+import {
+    type AttendanceFilters,
+    type AttendanceRow,
+    type AttendanceSummaryRow,
+    type BreadcrumbItem,
+    type CalendarDay,
+    type EmployeeOption,
+} from '@/types';
 import { Head } from '@inertiajs/vue3';
 import { Plus } from 'lucide-vue-next';
 import { ref } from 'vue';
+import AttendanceCalendar from './components/AttendanceCalendar.vue';
 import AttendanceFormDialog from './components/AttendanceFormDialog.vue';
 import AttendanceSummaryTable from './components/AttendanceSummaryTable.vue';
 import AttendanceTable from './components/AttendanceTable.vue';
@@ -18,6 +26,7 @@ defineProps<{
     employees: EmployeeOption[];
     summary: AttendanceSummaryRow[];
     records: AttendanceRow[];
+    calendar: CalendarDay[];
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Attendance', href: route('admin.attendance.index') }];
@@ -43,6 +52,7 @@ const openForm = (row: AttendanceRow | null) => {
             </PageHeader>
 
             <AttendanceSummaryTable :summary="summary" />
+            <AttendanceCalendar v-if="calendar.length" :days="calendar" />
             <AttendanceTable :records="records" :month-name="monthName" @edit="openForm" />
         </div>
 
