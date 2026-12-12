@@ -63,9 +63,106 @@ export interface EmployeeFormData {
     password: string;
 }
 
+export interface EmployeeRow {
+    id: number;
+    name: string;
+    email: string;
+    employee_code: string | null;
+    devices_count: number;
+    timing: string;
+    custom_timing: boolean;
+}
+
+export interface DeviceRow {
+    id: number;
+    name: string;
+    is_active: boolean;
+    employee: string;
+    employee_code: string | null;
+    last_seen: string | null;
+    error: string | null;
+    error_at: string | null;
+}
+
+export interface LogRow {
+    id: number;
+    time: string | null;
+    employee: string | null;
+    employee_code: string | null;
+    device: string | null;
+    ssid: string | null;
+    bssid: string | null;
+    ip_address: string | null;
+    status: number;
+    result: string;
+    message: string | null;
+}
+
+export interface LogFiltersData {
+    result: string | null;
+    only_errors: boolean;
+}
+
+export interface AttendanceRow {
+    id: number;
+    date: string;
+    employee: string;
+    employee_code: string | null;
+    check_in: string;
+    late_minutes: number;
+    check_out: string | null;
+    in_office: boolean;
+    early_minutes: number;
+    manual: boolean;
+    note: string | null;
+    day: string;
+    check_in_value: string;
+    check_out_value: string;
+}
+
+export interface AttendanceSummaryRow {
+    id: number;
+    name: string;
+    employee_code: string | null;
+    present_days: number;
+    late_days: number;
+}
+
+export interface AttendanceFilters {
+    month: string;
+    user_id: number | null;
+}
+
+export type NetworkTypeValue = 'office' | 'office_secondary' | 'backup' | 'home';
+
+export interface NetworkTypeOption {
+    value: NetworkTypeValue;
+    label: string;
+}
+
+export interface NetworkRow {
+    id: number;
+    name: string;
+    type: NetworkTypeValue;
+    type_label: string;
+    user_id: number | null;
+    employee: string | null;
+    employee_code: string | null;
+    ssid: string;
+    bssid: string | null;
+    public_ip: string | null;
+    is_active: boolean;
+}
+
+export interface PaginatorLink {
+    url: string | null;
+    label: string;
+    active: boolean;
+}
+
 export interface Paginated<T> {
     data: T[];
-    links: { url: string | null; label: string; active: boolean }[];
+    links: PaginatorLink[];
     from: number | null;
     to: number | null;
     total: number;

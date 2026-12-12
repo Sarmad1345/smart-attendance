@@ -8,20 +8,11 @@ use App\Http\Controllers\Admin\OfficeNetworkController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocsController;
 use App\Http\Controllers\EnrollController;
+use App\Http\Controllers\HomeController;
 use App\Http\Middleware\EnsureUserIsAdmin;
-use App\Models\Attendance;
-use App\Support\AdminContact;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
-Route::get('/', function () {
-    return Inertia::render('Welcome', [
-        'officeHours' => Attendance::officeHoursLabel(),
-        'graceMinutes' => (int) config('attendance.grace_minutes', 15),
-        'enrollTtlMinutes' => (int) config('attendance.enroll_ttl_minutes', 15),
-        'adminContact' => AdminContact::resolve(),
-    ]);
-})->name('home');
+Route::get('/', HomeController::class)->name('home');
 
 // Serves the PowerShell bootstrapper the employee runs with: irm .../enroll/CODE | iex
 Route::get('enroll/{code}', [EnrollController::class, 'script'])

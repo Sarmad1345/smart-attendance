@@ -3,7 +3,7 @@ import Heading from '@/components/Heading.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem, type EmployeeFormData } from '@/types';
 import { Head, useForm } from '@inertiajs/vue3';
-import EmployeeForm from './EmployeeForm.vue';
+import EmployeeForm from './components/EmployeeForm.vue';
 
 const props = defineProps<{
     employee: {

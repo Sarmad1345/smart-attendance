@@ -74,7 +74,6 @@ If the same `where` chain appears twice, make it a scope.
 | Create | `store` | `createItem(array $data, User $actor)` |
 | Update | `update` | `updateItem($model, array $data, User $actor)` |
 | Delete | `destroy` | `deleteItem($model, User $actor)` |
-| Restore | `restore` | `restoreItem($model, User $actor)` |
 
 - The class already names the module: `EmployeeService::deleteItem()`, not `deleteEmployee()`.
 - Child actions are verb + child: `generateInstallCommand`, `checkIn`, `heartbeat`.
@@ -90,12 +89,7 @@ Api\AttendanceController   checkIn, heartbeat
 Api\AgentController        networks, error
 ```
 
-## 8. Deletes are soft deletes
-
-- Employees, devices and office Wi-Fi networks use `SoftDeletes` and have a `restore` action.
-- Deleting must never remove attendance history.
-
-## 9. Security
+## 8. Security
 
 - Every check is enforced on the server. Hiding a button is not security.
 - Admin routes sit behind `auth` + `EnsureUserIsAdmin`.
@@ -103,7 +97,7 @@ Api\AgentController        networks, error
 - Anything the laptop sends can be faked: the server decides the time, the date and whether the Wi-Fi counts.
 - Never store plain tokens (hash only), and never write passwords or tokens to logs.
 
-## 10. Agent API contract
+## 9. Agent API contract
 
 Installed laptops cannot be updated automatically, so existing endpoints must keep working.
 
@@ -119,19 +113,19 @@ Installed laptops cannot be updated automatically, so existing endpoints must ke
 - A breaking change goes under a new `/api/v1/...` route and the old one stays until every laptop is reinstalled.
 - Update [../API.md](../API.md) whenever an endpoint changes.
 
-## 11. Settings
+## 10. Settings
 
 - Office rules (hours, grace, early minutes, timezone) live in `config/attendance.php`.
 - Use `config()` in code, never `env()` outside config files.
 - Store times in UTC; convert to the office timezone only for rules and display.
 
-## 12. Database
+## 11. Database
 
 - Every schema change is a new migration. Never edit one that has already run on the live server.
 - Use `dateTime` for event times (not `timestamp`, which some MySQL setups auto-update).
 - Never run `migrate:fresh`, `db:wipe` or `db:seed` on the live server.
 
-## 13. Style
+## 12. Style
 
 - Run `vendor/bin/pint --dirty` after changing PHP.
 - Type hints and return types on every method.

@@ -1,6 +1,6 @@
 # Refactor plan: applying the rules to the current code
 
-> Status: draft for review. Only step 3 is done.
+> Status: draft for review. Steps 3 to 9 are done.
 
 ## Where the code is today
 
@@ -10,20 +10,12 @@
 | FormRequests | Validation is inside the controllers |
 | API Resources | Arrays built with `map()` in the controllers |
 | One resource, one controller | Four single-action API controllers |
-| Soft delete | None. Deleting an employee also deletes their devices and attendance |
 | Confirm dialog | Browser `confirm()` on Employees, Devices and Office Wi-Fi |
 | Shared table / pagination / search | Repeated on each page |
 
 ## Order of work
 
-Each step is small enough to review and deploy on its own. Behaviour must not change, except in step 2.
-
-### Step 2: Soft delete (fixes a data-loss risk)
-
-- `SoftDeletes` on users, devices and office networks.
-- Restore buttons in the admin pages.
-- Attendance history is kept.
-- A deleted employee or device can no longer log in or check in.
+Each step is small enough to review and deploy on its own. Behaviour must not change.
 
 ### Step 3: Agent API (done)
 
@@ -36,31 +28,37 @@ Each step is small enough to review and deploy on its own. Behaviour must not ch
 
 URLs and JSON fields stay exactly the same, so installed laptops keep working.
 
-### Step 4: Employees (the pattern for the rest)
+### Step 4: Employees (done)
 
 `EmployeeService`, `StoreEmployeeRequest`, `UpdateEmployeeRequest`, `EmployeeResource`,
 `pages/admin/employees/components/EmployeeTable.vue`.
 
-### Step 5: Devices
+### Step 5: Devices (done)
 
 `DeviceService` (including enrollment), requests, `DeviceResource`.
 
-### Step 6: Office Wi-Fi
+### Step 6: Office Wi-Fi (done)
 
 `OfficeNetworkService`, requests, `OfficeNetworkResource`. Split the large page into table and form.
 
-### Step 7: Attendance
+### Step 7: Attendance (done)
 
 `AttendanceService` (admin add and edit), requests, `AttendanceResource`.
 
-### Step 8: Logs and dashboards
+### Step 8: Logs and dashboards (done)
 
 `CheckInLogService`, `DashboardService`.
 
-### Step 9: Shared frontend components
+### Step 9: Shared frontend components (done)
 
-`ConfirmDialog`, `DataTable`, `Pagination`, `SearchInput`, `PageHeader`; use them on every list page.
-`ConfirmDialog` can be done earlier, together with step 2.
+`ConfirmDialog`, `DataTable`, `Pagination`, `PageHeader`; used on every list page and both dashboards.
+`SearchInput` was left out: only Employees has a search box, so it stays on that page until a second one needs it.
+
+### Last step: enrollment, docs and home (done)
+
+`EnrollController` → `EnrollService` + `ExchangeEnrollmentRequest`; `DocsController` → `DeviceService::getOwnListings` +
+`OwnDeviceResource`; the home closure → `HomeController`. URLs and JSON are unchanged. The Auth and Settings controllers
+come from the Laravel starter kit and were left as they are.
 
 ## Checklist for each step
 

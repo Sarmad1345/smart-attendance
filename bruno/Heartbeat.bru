@@ -1,0 +1,31 @@
+meta {
+  name: Heartbeat
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/api/attendance/heartbeat
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{device_token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "ssid": "{{ssid}}",
+    "bssid": "{{bssid}}"
+  }
+}
+
+docs {
+  "Still in the office". The last one of the day becomes the check-out time.
+  Returns { "checked_in_today": bool }, or 403 when the Wi-Fi is not an office network.
+}

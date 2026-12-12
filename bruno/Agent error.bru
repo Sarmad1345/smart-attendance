@@ -1,0 +1,30 @@
+meta {
+  name: Agent error
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{base_url}}/api/agent/error
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{device_token}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "error": "Windows Location is off."
+  }
+}
+
+docs {
+  The laptop script reports why it cannot work. Shown on the Devices and Logs pages.
+  The same error is logged once an hour.
+}

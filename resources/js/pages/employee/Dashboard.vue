@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import AttendanceBadge from '@/components/AttendanceBadge.vue';
+import DataTable from '@/components/DataTable.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import StatCard from '@/components/StatCard.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatLate } from '@/lib/attendance';
@@ -20,6 +22,8 @@ const props = defineProps<{
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Dashboard', href: '/dashboard' }];
+
+const columns = [{ label: 'Date' }, { label: 'Check-in' }, { label: 'Status' }];
 
 const banner = computed(() => {
     if (!props.todayCheckIn) {
@@ -49,10 +53,7 @@ const banner = computed(() => {
 
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex flex-1 flex-col gap-6 p-4">
-            <div>
-                <h1 class="text-xl font-semibold">My attendance</h1>
-                <p class="text-sm text-muted-foreground">{{ today }} · Office hours {{ officeHours }}</p>
-            </div>
+            <PageHeader title="My attendance" :description="`${today} · Office hours ${officeHours}`" />
 
             <div class="rounded-xl border p-5" :class="banner.cls">
                 <p class="font-medium">{{ banner.title }}</p>
@@ -70,27 +71,14 @@ const banner = computed(() => {
                 <StatCard :label="`Late days in ${monthName}`" :value="lateDays" :icon="AlarmClock" :tone="lateDays > 0 ? 'warn' : 'neutral'" />
             </div>
 
-            <div class="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                <table class="w-full text-sm">
-                    <thead class="bg-muted/50 text-left text-muted-foreground">
-                        <tr>
-                            <th class="px-4 py-3 font-medium">Date</th>
-                            <th class="px-4 py-3 font-medium">Check-in</th>
-                            <th class="px-4 py-3 font-medium">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="row in history" :key="row.id" class="border-t">
-                            <td class="px-4 py-3">{{ row.date }}</td>
-                            <td class="px-4 py-3 tabular-nums">{{ row.check_in }}</td>
-                            <td class="px-4 py-3"><AttendanceBadge present :late-minutes="row.late_minutes" /></td>
-                        </tr>
-                        <tr v-if="history.length === 0">
-                            <td colspan="3" class="px-4 py-10 text-center text-muted-foreground">No attendance this month yet.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <DataTable :columns="columns" :empty="history.length === 0">
+                <tr v-for="row in history" :key="row.id" class="border-t">
+                    <td class="px-4 py-3">{{ row.date }}</td>
+                    <td class="px-4 py-3 tabular-nums">{{ row.check_in }}</td>
+                    <td class="px-4 py-3"><AttendanceBadge present :late-minutes="row.late_minutes" /></td>
+                </tr>
+                <template #empty>No attendance this month yet.</template>
+            </DataTable>
         </div>
     </AppLayout>
 </template>
