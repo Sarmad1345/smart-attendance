@@ -30,4 +30,9 @@ class Leave extends Model
 
         $query->whereDate('start_date', '<=', $day)->whereDate('end_date', '>=', $day);
     }
+
+    public function scopeOverlapping(Builder $query, CarbonInterface $from, CarbonInterface $to): void
+    {
+        $query->whereDate('start_date', '<=', $to->toDateString())->whereDate('end_date', '>=', $from->toDateString());
+    }
 }

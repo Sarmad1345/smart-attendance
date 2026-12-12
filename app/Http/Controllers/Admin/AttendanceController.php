@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\IndexAttendanceRequest;
 use App\Http\Requests\Admin\StoreAttendanceRequest;
 use App\Http\Requests\Admin\UpdateAttendanceRequest;
+use App\Http\Resources\AttendanceCalendarDayResource;
 use App\Http\Resources\AttendanceCollection;
 use App\Http\Resources\AttendanceSummaryResource;
 use App\Http\Resources\EmployeeOptionResource;
@@ -30,6 +31,7 @@ class AttendanceController extends Controller
             'employees' => EmployeeOptionResource::collection($listing['employees'])->resolve(),
             'summary' => AttendanceSummaryResource::collection($listing['summary'])->resolve(),
             'records' => new AttendanceCollection($listing['records']),
+            'calendar' => AttendanceCalendarDayResource::collection($listing['calendar'])->resolve(),
         ]);
     }
 

@@ -7,6 +7,8 @@ use App\Http\Resources\Api\CheckInResource;
 use App\Models\Attendance;
 use App\Models\CheckInLog;
 use App\Models\Device;
+use App\Models\Holiday;
+use App\Models\Leave;
 use App\Models\OfficeNetwork;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -142,7 +144,7 @@ class AttendanceService
      * One month of attendance for the admin report, with present and late days per employee.
      *
      * @param  array{month?: ?string, user_id?: ?int}  $filters
-     * @return array{filters: array{month: string, user_id: ?int}, monthName: string, officeHours: string, employees: Collection<int, User>, summary: Collection<int, User>, records: Collection<int, Attendance>}
+     * @return array{filters: array{month: string, user_id: ?int}, monthName: string, officeHours: string, employees: Collection<int, User>, summary: Collection<int, User>, records: Collection<int, Attendance>, calendar: list<array<string, mixed>>}
      */
     public function getListings(array $filters): array
     {
@@ -178,7 +180,68 @@ class AttendanceService
             'employees' => $employees,
             'summary' => $summary,
             'records' => $records,
+            'calendar' => $this->getCalendar($userId, $month, $records),
         ];
+    }
+
+    /**
+     * Every day of the month for one employee; empty when no employee is chosen.
+     *
+     * @param  Collection<int, Attendance>  $records
+     * @return list<array{date: string, day: int, status: ?string, label: ?string, record: ?Attendance}>
+     */
+    private function getCalendar(?int $userId, CarbonImmutable $month, Collection $records): array
+    {
+        $employee = $userId ? User::where('role', Role::Employee)->find($userId) : null;
+
+        if (! $employee) {
+            return [];
+        }
+
+        $tz = config('attendance.timezone');
+        $today = CarbonImmutable::now($tz)->toDateString();
+        $joined = $employee->created_at->timezone($tz)->toDateString();
+        $last = $month->endOfMonth();
+
+        $byDate = $records->keyBy(fn (Attendance $a) => $a->date->toDateString());
+        $holidays = Holiday::whereDate('date', '>=', $month->toDateString())
+            ->whereDate('date', '<=', $last->toDateString())
+            ->get()
+            ->keyBy(fn (Holiday $h) => $h->date->toDateString());
+        $leaves = $employee->leaves()->overlapping($month, $last)->get();
+
+        $days = [];
+
+        for ($day = $month; $day->lte($last); $day = $day->addDay()) {
+            $date = $day->toDateString();
+            $record = $byDate->get($date);
+            $holiday = $holidays->get($date);
+            $leave = $leaves->first(fn (Leave $l) => $l->start_date->toDateString() <= $date && $l->end_date->toDateString() >= $date);
+
+            // A record wins over time off.
+            $status = match (true) {
+                $record !== null => $record->late_minutes > 0 ? 'late' : 'present',
+                $holiday !== null => 'holiday',
+                $leave !== null => 'leave',
+                ! $employee->worksOn($day) => 'off',
+                $date < $today && $date >= $joined => 'absent',
+                default => null,
+            };
+
+            $days[] = [
+                'date' => $date,
+                'day' => $day->day,
+                'status' => $status,
+                'label' => match ($status) {
+                    'holiday' => $holiday->name,
+                    'leave' => $leave->note,
+                    default => null,
+                },
+                'record' => $record,
+            ];
+        }
+
+        return $days;
     }
 
     /** Add attendance by hand, e.g. when the office Wi-Fi was down. */
