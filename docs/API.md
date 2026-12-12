@@ -295,7 +295,7 @@ These need a logged-in browser session and a CSRF token (except the public pages
 | POST | `/admin/networks` | Add a Wi-Fi | `name`, `type` (`office`, `office_secondary`, `backup`, `home`), `user_id` (Home only), `ssid`, `bssid`, `public_ip` (office types only, optional), `is_active` |
 | PUT / PATCH | `/admin/networks/{network}` | Update a Wi-Fi | Same |
 | DELETE | `/admin/networks/{network}` | Remove a Wi-Fi | |
-| GET | `/admin/attendance` | Monthly report | `month` (`YYYY-MM`), `user_id` (both optional) |
+| GET | `/admin/attendance` | Monthly report; with `user_id` also a calendar of that employee's month | `month` (`YYYY-MM`), `user_id` (both optional) |
 | POST | `/admin/attendance` | Add attendance by hand | `user_id`, `date` (not in the future, one per employee and day), `check_in`, `check_out` (optional), `note` (optional) |
 | PUT | `/admin/attendance/{attendance}` | Edit attendance | `check_in`, `check_out` (optional), `note` (optional) |
 | GET | `/admin/holidays` | Company holidays | none |
