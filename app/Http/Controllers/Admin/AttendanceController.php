@@ -24,9 +24,9 @@ class AttendanceController extends Controller
         $listing = $this->attendances->getListings($request->validated());
 
         return Inertia::render('admin/attendance/Index', [
-            'filters' => ['month' => $listing['month']->format('Y-m'), 'user_id' => $listing['user_id']],
-            'monthName' => $listing['month']->format('F Y'),
-            'officeHours' => Attendance::officeHoursLabel(),
+            'filters' => $listing['filters'],
+            'monthName' => $listing['monthName'],
+            'officeHours' => $listing['officeHours'],
             'employees' => EmployeeOptionResource::collection($listing['employees'])->resolve(),
             'summary' => AttendanceSummaryResource::collection($listing['summary'])->resolve(),
             'records' => new AttendanceCollection($listing['records']),
