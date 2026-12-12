@@ -16,6 +16,16 @@ class DeviceService
         return Device::with('user:id,name,employee_code')->latest()->get();
     }
 
+    /**
+     * One user's own laptops, for the public docs page; empty when nobody is logged in.
+     *
+     * @return Collection<int, Device>
+     */
+    public function getOwnListings(?User $user): Collection
+    {
+        return $user ? Device::where('user_id', $user->id)->latest()->get() : new Collection;
+    }
+
     /** @return Collection<int, User> */
     public function getEmployeeOptions(): Collection
     {
