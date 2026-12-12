@@ -97,7 +97,7 @@ Invoke-RestMethod -Method Post -Uri 'http://localhost:8000/api/attendance/check-
 | `403` | `Not connected to an office network.` | No active Office Wi-Fi row matches both the SSID and the BSSID |
 | `403` | `Connected to home Wi-Fi; check-in skipped.` (also `"result": "home_network"`) | The SSID and BSSID match one of this employee's Home Wi-Fi rows |
 | `403` | `Request did not come from the office network.` | `ATTENDANCE_CHECK_PUBLIC_IP=true`, the network has a public IP, and the request IP differs |
-| `403` | `Today is a day off.` or `Outside office hours.` (also `"result": "outside_hours"`) | New check-ins are accepted from 1 hour before the employee's start time until their end time, and not on their days off. Does not apply when a valid `receipt` is sent |
+| `403` | `Today is a day off.`, `Today is a holiday.`, `You are on leave today.` or `Outside office hours.` (all with `"result": "outside_hours"`) | New check-ins are accepted from 1 hour before the employee's start time until their end time, and not on their days off, company holidays or leave. Does not apply when a valid `receipt` is sent |
 | `405` | `The GET method is not supported for route ...` | Wrong HTTP method; use `POST` |
 | `422` | `The ssid field is required. ...` | `ssid` or `bssid` missing or too long |
 | `429` | `Too Many Attempts.` | Rate limit reached |
@@ -298,6 +298,14 @@ These need a logged-in browser session and a CSRF token (except the public pages
 | GET | `/admin/attendance` | Monthly report | `month` (`YYYY-MM`), `user_id` (both optional) |
 | POST | `/admin/attendance` | Add attendance by hand | `user_id`, `date` (not in the future, one per employee and day), `check_in`, `check_out` (optional), `note` (optional) |
 | PUT | `/admin/attendance/{attendance}` | Edit attendance | `check_in`, `check_out` (optional), `note` (optional) |
+| GET | `/admin/holidays` | Company holidays | none |
+| POST | `/admin/holidays` | Add a holiday | `date` (one per day), `name` |
+| PUT | `/admin/holidays/{holiday}` | Edit a holiday | `date`, `name` |
+| DELETE | `/admin/holidays/{holiday}` | Remove a holiday | none |
+| GET | `/admin/leaves` | Employee leave | none |
+| POST | `/admin/leaves` | Add leave | `user_id`, `start_date`, `end_date` (not before start), `note` (optional) |
+| PUT | `/admin/leaves/{leave}` | Edit leave | same as add |
+| DELETE | `/admin/leaves/{leave}` | Remove leave | none |
 | GET | `/admin/logs` | Check-in log, 25 per page | `result`, `only_errors` (both optional) |
 
 Login, password and profile routes come from the Laravel starter kit: see `routes/auth.php` and `routes/settings.php`.
