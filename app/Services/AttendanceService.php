@@ -2,11 +2,15 @@
 
 namespace App\Services;
 
+use App\Enums\Role;
 use App\Http\Resources\Api\CheckInResource;
 use App\Models\Attendance;
 use App\Models\CheckInLog;
 use App\Models\Device;
 use App\Models\OfficeNetwork;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 
@@ -132,6 +136,74 @@ class AttendanceService
     private function isWrongIp(OfficeNetwork $network, ?string $ip): bool
     {
         return config('attendance.check_public_ip') && $network->public_ip && $network->public_ip !== $ip;
+    }
+
+    /**
+     * One month of attendance for the admin report, with present and late days per employee.
+     *
+     * @param  array{month?: ?string, user_id?: ?int}  $filters
+     * @return array{month: CarbonImmutable, user_id: ?int, employees: Collection<int, User>, summary: Collection<int, User>, records: Collection<int, Attendance>}
+     */
+    public function getListings(array $filters): array
+    {
+        $tz = config('attendance.timezone');
+        $month = isset($filters['month'])
+            ? CarbonImmutable::createFromFormat('Y-m', $filters['month'], $tz)->startOfMonth()
+            : CarbonImmutable::now($tz)->startOfMonth();
+        $userId = $filters['user_id'] ?? null;
+
+        $records = Attendance::with('user:id,name,employee_code,shift_start,shift_end')
+            ->where('date', '>=', $month->toDateString())
+            ->where('date', '<', $month->addMonth()->toDateString())
+            ->when($userId, fn ($q) => $q->where('user_id', $userId))
+            ->orderByDesc('date')
+            ->orderBy('check_in_at')
+            ->get();
+
+        $employees = User::where('role', Role::Employee)->orderBy('name')->get(['id', 'name', 'employee_code']);
+
+        $presentDays = $records->countBy('user_id');
+        $lateDays = $records->where('late_minutes', '>', 0)->countBy('user_id');
+
+        $summary = $employees
+            ->when($userId, fn ($c) => $c->where('id', $userId))
+            ->each(fn (User $u) => $u->setAttribute('present_days', $presentDays->get($u->id, 0))
+                ->setAttribute('late_days', $lateDays->get($u->id, 0)))
+            ->values();
+
+        return ['month' => $month, 'user_id' => $userId, 'employees' => $employees, 'summary' => $summary, 'records' => $records];
+    }
+
+    /** Add attendance by hand, e.g. when the office Wi-Fi was down. */
+    public function createItem(array $data, User $actor): Attendance
+    {
+        $employee = User::findOrFail($data['user_id']);
+
+        return Attendance::create(['user_id' => $employee->id, 'date' => $data['date']] + $this->manualValues($data, $data['date'], $employee, $actor));
+    }
+
+    public function updateItem(Attendance $attendance, array $data, User $actor): Attendance
+    {
+        $attendance->update($this->manualValues($data, $attendance->date->toDateString(), $attendance->user, $actor));
+
+        return $attendance;
+    }
+
+    /** Turn the office-time form values into what the database stores, and record who did it. */
+    private function manualValues(array $data, string $date, User $employee, User $actor): array
+    {
+        $at = fn (string $time) => CarbonImmutable::createFromFormat('Y-m-d H:i', "{$date} {$time}", config('attendance.timezone'))
+            ->setTimezone(config('app.timezone'));
+        $checkIn = $at($data['check_in']);
+
+        return [
+            'check_in_at' => $checkIn,
+            'check_out_at' => empty($data['check_out']) ? null : $at($data['check_out']),
+            'late_minutes' => Attendance::lateMinutesFor($checkIn, $employee),
+            'source' => 'manual',
+            'note' => $data['note'] ?? null,
+            'edited_by' => $actor->id,
+        ];
     }
 
     /** A request from the office means the script works again, so any old error is cleared. */
