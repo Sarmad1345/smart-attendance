@@ -51,7 +51,7 @@ Everything is based on reading the project code (file names included).
 
 Both are **before** office start (9:00), and were **correct** under the rules at that time:
 
-- [CheckInController.php](../app/Http/Controllers/Api/CheckInController.php) only checked the Wi-Fi (SSID + BSSID), **not the time**.
+- [AttendanceService.php](../app/Services/AttendanceService.php) only checked the Wi-Fi (SSID + BSSID), **not the time**.
 - [Attendance.php](../app/Models/Attendance.php) `lateMinutesFor()`: late = 0 up to 9:15, so anything before 9:00 is also "On time".
 - `check_in_at` stores the time of the **first connection**, one row per day ([unique `user_id + date`](../database/migrations/2026_11_23_000004_create_attendances_table.php)).
 
@@ -221,7 +221,7 @@ Severity: **H** = fix now, **M** = soon, **L** = later.
 | # | Where | Problem | Effect |
 |---|---|---|---|
 | B1 | [AuthenticateDevice.php](../app/Http/Middleware/AuthenticateDevice.php) + [routes/api.php](../routes/api.php) | Auth ran **before** the throttle and logged every bad token | Anyone could fill `check_in_logs` |
-| B2 | [CheckInController.php](../app/Http/Controllers/Api/CheckInController.php) | No time window, no working-day check | E1, E2, E3 |
+| B2 | [AttendanceService.php](../app/Services/AttendanceService.php) | No time window, no working-day check | E1, E2, E3 |
 | B3 | `attendances.check_out_at` | Never set | No check-out |
 | B4 | [checkin.ps1](../agent/windows/checkin.ps1) | Trusts the laptop's date | E4 |
 | B5 | [checkin.ps1](../agent/windows/checkin.ps1) | Errors only in the local log | Admin cannot see why attendance is missing |

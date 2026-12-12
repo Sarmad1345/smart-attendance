@@ -60,6 +60,7 @@ If the same `where` chain appears twice, make it a scope.
 ## 5. Output goes through an API Resource
 
 - Location: `app/Http/Resources/`, e.g. `EmployeeResource`, `AttendanceResource`.
+- Lists use a `ResourceCollection` class, e.g. `EmployeeCollection`.
 - Use it for Inertia props too, instead of building arrays with `map()` in the controller.
 - Return **only the fields the page or the agent actually reads**.
 - Format dates and times (office timezone) inside the resource, in one place.
@@ -130,8 +131,7 @@ Installed laptops cannot be updated automatically, so existing endpoints must ke
 - Use `dateTime` for event times (not `timestamp`, which some MySQL setups auto-update).
 - Never run `migrate:fresh`, `db:wipe` or `db:seed` on the live server.
 
-## 13. Style and tests
+## 13. Style
 
 - Run `vendor/bin/pint --dirty` after changing PHP.
 - Type hints and return types on every method.
-- Every new rule or endpoint gets a feature test. Never run tests against a real database.
