@@ -84,6 +84,10 @@ Create and Edit always share one form component.
 | Field error | `InputError` |
 | Status labels | `StatusBadge`, `AttendanceBadge` |
 | Number card | `StatCard` |
+| Page title, description, top-right actions | `PageHeader` |
+| Table with header, rows and empty message | `DataTable` |
+| Page links under a list | `Pagination` |
+| Confirm before deleting | `ConfirmDialog` |
 | Buttons, inputs, dialogs | `components/ui/` |
 
 ## 8. Look

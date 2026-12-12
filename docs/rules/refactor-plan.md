@@ -1,6 +1,6 @@
 # Refactor plan: applying the rules to the current code
 
-> Status: draft for review. Steps 3 and 4 are done.
+> Status: draft for review. Steps 3 to 9 are done.
 
 ## Where the code is today
 
@@ -33,25 +33,26 @@ URLs and JSON fields stay exactly the same, so installed laptops keep working.
 `EmployeeService`, `StoreEmployeeRequest`, `UpdateEmployeeRequest`, `EmployeeResource`,
 `pages/admin/employees/components/EmployeeTable.vue`.
 
-### Step 5: Devices
+### Step 5: Devices (done)
 
 `DeviceService` (including enrollment), requests, `DeviceResource`.
 
-### Step 6: Office Wi-Fi
+### Step 6: Office Wi-Fi (done)
 
 `OfficeNetworkService`, requests, `OfficeNetworkResource`. Split the large page into table and form.
 
-### Step 7: Attendance
+### Step 7: Attendance (done)
 
 `AttendanceService` (admin add and edit), requests, `AttendanceResource`.
 
-### Step 8: Logs and dashboards
+### Step 8: Logs and dashboards (done)
 
 `CheckInLogService`, `DashboardService`.
 
-### Step 9: Shared frontend components
+### Step 9: Shared frontend components (done)
 
-`ConfirmDialog`, `DataTable`, `Pagination`, `SearchInput`, `PageHeader`; use them on every list page.
+`ConfirmDialog`, `DataTable`, `Pagination`, `PageHeader`; used on every list page and both dashboards.
+`SearchInput` was left out: only Employees has a search box, so it stays on that page until a second one needs it.
 
 ## Checklist for each step
 
