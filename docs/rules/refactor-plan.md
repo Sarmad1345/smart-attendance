@@ -54,6 +54,12 @@ URLs and JSON fields stay exactly the same, so installed laptops keep working.
 `ConfirmDialog`, `DataTable`, `Pagination`, `PageHeader`; used on every list page and both dashboards.
 `SearchInput` was left out: only Employees has a search box, so it stays on that page until a second one needs it.
 
+### Last step: enrollment, docs and home (done)
+
+`EnrollController` → `EnrollService` + `ExchangeEnrollmentRequest`; `DocsController` → `DeviceService::getOwnListings` +
+`OwnDeviceResource`; the home closure → `HomeController`. URLs and JSON are unchanged. The Auth and Settings controllers
+come from the Laravel starter kit and were left as they are.
+
 ## Checklist for each step
 
 - [ ] Controller methods only call a service
