@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Enums\Role;
 use App\Models\Attendance;
+use App\Models\Holiday;
+use App\Models\Leave;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -25,6 +27,13 @@ class DashboardService
 
         $present = $employees->filter(fn (User $u) => $u->attendances->isNotEmpty());
 
+        $today = now($tz);
+        $isHoliday = Holiday::onDate($today)->exists();
+        $onLeave = Leave::covering($today)->pluck('user_id');
+        $absent = $isHoliday ? 0 : $employees
+            ->reject(fn (User $u) => $present->contains($u) || ! $u->worksOn($today) || $onLeave->contains($u->id))
+            ->count();
+
         return [
             'today' => now($tz)->format('l, d M Y'),
             'officeHours' => Attendance::officeHoursLabel(),
@@ -32,7 +41,7 @@ class DashboardService
                 'employees' => $employees->count(),
                 'present' => $present->count(),
                 'late' => $present->filter(fn (User $u) => $u->attendances->first()->late_minutes > 0)->count(),
-                'absent' => $employees->count() - $present->count(),
+                'absent' => $absent,
             ],
             'rows' => $employees,
         ];
