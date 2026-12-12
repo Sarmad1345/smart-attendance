@@ -9,6 +9,7 @@ use App\Http\Resources\DeviceCollection;
 use App\Http\Resources\EmployeeOptionResource;
 use App\Models\Device;
 use App\Services\DeviceService;
+use App\Support\OfficeInfo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,7 +24,7 @@ class DeviceController extends Controller
         return Inertia::render('admin/devices/Index', [
             'devices' => new DeviceCollection($this->devices->getListings()),
             'employees' => EmployeeOptionResource::collection($this->devices->getEmployeeOptions())->resolve(),
-            'enrollTtlMinutes' => (int) config('attendance.enroll_ttl_minutes', 15),
+            'enrollTtlMinutes' => OfficeInfo::enrollTtlMinutes(),
         ]);
     }
 
@@ -57,7 +58,7 @@ class DeviceController extends Controller
     private function withInstallCommand(Device $device, string $message): RedirectResponse
     {
         return back()
-            ->with('success', $message.' The command expires in '.config('attendance.enroll_ttl_minutes').' minutes.')
+            ->with('success', $message.' The command expires in '.OfficeInfo::enrollTtlMinutes().' minutes.')
             ->with('installCommand', $this->devices->generateInstallCommand($device));
     }
 }
