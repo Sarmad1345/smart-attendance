@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\OwnDeviceResource;
-use App\Models\Attendance;
 use App\Services\DeviceService;
 use App\Support\AdminContact;
+use App\Support\OfficeInfo;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,9 +23,7 @@ class DocsController extends Controller
 
         return Inertia::render('Docs', [
             'appUrl' => rtrim((string) config('app.url'), '/'),
-            'officeHours' => Attendance::officeHoursLabel(),
-            'graceMinutes' => (int) config('attendance.grace_minutes', 15),
-            'enrollTtlMinutes' => (int) config('attendance.enroll_ttl_minutes', 15),
+            ...OfficeInfo::resolve(),
             'isAuthenticated' => $user !== null,
             'isAdmin' => $user?->isAdmin() ?? false,
             'devices' => OwnDeviceResource::collection($this->devices->getOwnListings($user))->resolve(),

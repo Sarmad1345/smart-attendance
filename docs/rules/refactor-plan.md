@@ -58,7 +58,8 @@ URLs and JSON fields stay exactly the same, so installed laptops keep working.
 
 `EnrollController` → `EnrollService` + `ExchangeEnrollmentRequest`; `DocsController` → `DeviceService::getOwnListings` +
 `OwnDeviceResource`; the home closure → `HomeController`. URLs and JSON are unchanged. The Auth and Settings controllers
-come from the Laravel starter kit and were left as they are.
+come from the Laravel starter kit and were left as they are. `OfficeInfo::resolve()` gives the shared office hours, grace
+and enroll TTL props to Home, Docs and Devices, so controllers do not read config themselves.
 
 ## Checklist for each step
 

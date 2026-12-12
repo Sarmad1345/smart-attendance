@@ -142,7 +142,7 @@ class AttendanceService
      * One month of attendance for the admin report, with present and late days per employee.
      *
      * @param  array{month?: ?string, user_id?: ?int}  $filters
-     * @return array{month: CarbonImmutable, user_id: ?int, employees: Collection<int, User>, summary: Collection<int, User>, records: Collection<int, Attendance>}
+     * @return array{filters: array{month: string, user_id: ?int}, monthName: string, officeHours: string, employees: Collection<int, User>, summary: Collection<int, User>, records: Collection<int, Attendance>}
      */
     public function getListings(array $filters): array
     {
@@ -171,7 +171,14 @@ class AttendanceService
                 ->setAttribute('late_days', $lateDays->get($u->id, 0)))
             ->values();
 
-        return ['month' => $month, 'user_id' => $userId, 'employees' => $employees, 'summary' => $summary, 'records' => $records];
+        return [
+            'filters' => ['month' => $month->format('Y-m'), 'user_id' => $userId],
+            'monthName' => $month->format('F Y'),
+            'officeHours' => Attendance::officeHoursLabel(),
+            'employees' => $employees,
+            'summary' => $summary,
+            'records' => $records,
+        ];
     }
 
     /** Add attendance by hand, e.g. when the office Wi-Fi was down. */
