@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PageHeader from '@/components/PageHeader.vue';
+import Pagination from '@/components/Pagination.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -27,35 +29,17 @@ const runSearch = useDebounceFn(() => {
 
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex flex-1 flex-col gap-4 p-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h1 class="text-xl font-semibold">Employees</h1>
-                    <p class="text-sm text-muted-foreground">{{ employees.total }} total</p>
-                </div>
+            <PageHeader title="Employees" :description="`${employees.total} total`">
                 <div class="flex items-center gap-2">
                     <Input v-model="search" placeholder="Search name, email or code" class="w-64" @input="runSearch" />
                     <Button as-child>
                         <Link :href="route('admin.employees.create')"><Plus class="h-4 w-4" /> Add employee</Link>
                     </Button>
                 </div>
-            </div>
+            </PageHeader>
 
             <EmployeeTable :employees="employees.data" />
-
-            <nav v-if="employees.links.length > 3" class="flex flex-wrap gap-1" aria-label="Pagination">
-                <template v-for="link in employees.links" :key="link.label">
-                    <Link
-                        v-if="link.url"
-                        :href="link.url"
-                        preserve-scroll
-                        class="rounded-md border px-3 py-1.5 text-sm"
-                        :class="link.active ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'"
-                    >
-                        <span v-html="link.label" />
-                    </Link>
-                    <span v-else class="rounded-md border px-3 py-1.5 text-sm text-muted-foreground opacity-50" v-html="link.label" />
-                </template>
-            </nav>
+            <Pagination :links="employees.links" />
         </div>
     </AppLayout>
 </template>
