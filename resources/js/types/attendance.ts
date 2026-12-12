@@ -23,6 +23,17 @@ export interface AttendanceSummaryRow {
     late_days: number;
 }
 
+export type CalendarStatus = 'present' | 'late' | 'holiday' | 'leave' | 'off' | 'absent';
+
+export interface CalendarDay {
+    date: string;
+    day: number;
+    status: CalendarStatus | null;
+    label: string | null;
+    check_in: string | null;
+    check_out: string | null;
+}
+
 export interface AttendanceFilters {
     month: string;
     user_id: number | null;
