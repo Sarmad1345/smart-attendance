@@ -43,6 +43,14 @@ class Attendance extends Model
             return 'Today is a day off.';
         }
 
+        if (Holiday::onDate($now)->exists()) {
+            return 'Today is a holiday.';
+        }
+
+        if ($user->leaves()->covering($now)->exists()) {
+            return 'You are on leave today.';
+        }
+
         $opens = $now->copy()->setTimeFromTimeString($user->officeStart())->subMinutes(config('attendance.early_minutes'));
         $closes = $now->copy()->setTimeFromTimeString($user->officeEnd());
 
