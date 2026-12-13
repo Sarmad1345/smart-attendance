@@ -4,6 +4,8 @@ use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\CheckInLogController;
 use App\Http\Controllers\Admin\DeviceController;
 use App\Http\Controllers\Admin\EmployeeController;
+use App\Http\Controllers\Admin\HolidayController;
+use App\Http\Controllers\Admin\LeaveController;
 use App\Http\Controllers\Admin\OfficeNetworkController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocsController;
@@ -41,8 +43,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('networks', OfficeNetworkController::class)->only(['index', 'store', 'update', 'destroy']);
 
         Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
+        Route::get('attendance/export', [AttendanceController::class, 'export'])->name('attendance.export');
         Route::post('attendance', [AttendanceController::class, 'store'])->name('attendance.store');
         Route::put('attendance/{attendance}', [AttendanceController::class, 'update'])->name('attendance.update');
+
+        Route::resource('holidays', HolidayController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::resource('leaves', LeaveController::class)->parameters(['leaves' => 'leave'])->only(['index', 'store', 'update', 'destroy']);
 
         Route::get('logs', [CheckInLogController::class, 'index'])->name('logs.index');
     });

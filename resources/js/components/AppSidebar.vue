@@ -4,7 +4,7 @@ import NavUser from '@/components/NavUser.vue';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { BookOpen, CalendarCheck, Laptop, LayoutGrid, ScrollText, Users, Wifi } from 'lucide-vue-next';
+import { BookOpen, CalendarCheck, CalendarOff, Laptop, LayoutGrid, PartyPopper, ScrollText, Users, Wifi } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from './AppLogo.vue';
 
@@ -23,6 +23,8 @@ const adminNavItems = computed<NavItem[]>(() =>
               { title: 'Devices', href: route('admin.devices.index'), icon: Laptop },
               { title: 'Office Wi-Fi', href: route('admin.networks.index'), icon: Wifi },
               { title: 'Attendance', href: route('admin.attendance.index'), icon: CalendarCheck },
+              { title: 'Holidays', href: route('admin.holidays.index'), icon: PartyPopper },
+              { title: 'Leave', href: route('admin.leaves.index'), icon: CalendarOff },
               { title: 'Logs', href: route('admin.logs.index'), icon: ScrollText },
           ]
         : [],

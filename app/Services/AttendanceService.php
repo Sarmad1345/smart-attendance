@@ -7,6 +7,8 @@ use App\Http\Resources\Api\CheckInResource;
 use App\Models\Attendance;
 use App\Models\CheckInLog;
 use App\Models\Device;
+use App\Models\Holiday;
+use App\Models\Leave;
 use App\Models\OfficeNetwork;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -142,23 +144,14 @@ class AttendanceService
      * One month of attendance for the admin report, with present and late days per employee.
      *
      * @param  array{month?: ?string, user_id?: ?int}  $filters
-     * @return array{filters: array{month: string, user_id: ?int}, monthName: string, officeHours: string, employees: Collection<int, User>, summary: Collection<int, User>, records: Collection<int, Attendance>}
+     * @return array{filters: array{month: string, user_id: ?int}, monthName: string, officeHours: string, employees: Collection<int, User>, summary: Collection<int, User>, records: Collection<int, Attendance>, calendar: list<array<string, mixed>>}
      */
     public function getListings(array $filters): array
     {
-        $tz = config('attendance.timezone');
-        $month = isset($filters['month'])
-            ? CarbonImmutable::createFromFormat('Y-m', $filters['month'], $tz)->startOfMonth()
-            : CarbonImmutable::now($tz)->startOfMonth();
+        $month = $this->monthFrom($filters);
         $userId = $filters['user_id'] ?? null;
-
-        $records = Attendance::with('user:id,name,employee_code,shift_start,shift_end')
-            ->where('date', '>=', $month->toDateString())
-            ->where('date', '<', $month->addMonth()->toDateString())
-            ->when($userId, fn ($q) => $q->where('user_id', $userId))
-            ->orderByDesc('date')
-            ->orderBy('check_in_at')
-            ->get();
+        $records = $this->monthRecords($month, $userId);
+        $chosen = $userId ? User::where('role', Role::Employee)->find($userId) : null;
 
         $employees = User::where('role', Role::Employee)->orderBy('name')->get(['id', 'name', 'employee_code']);
 
@@ -178,7 +171,119 @@ class AttendanceService
             'employees' => $employees,
             'summary' => $summary,
             'records' => $records,
+            'calendar' => $chosen ? $this->getCalendar($chosen, $month, $records) : [],
         ];
+    }
+
+    /**
+     * The month as one row per employee per day, up to today, for the CSV file.
+     *
+     * @param  array{month?: ?string, user_id?: ?int}  $filters
+     * @return array{filename: string, rows: list<array<string, mixed>>}
+     */
+    public function getExport(array $filters): array
+    {
+        $month = $this->monthFrom($filters);
+        $userId = $filters['user_id'] ?? null;
+        $records = $this->monthRecords($month, $userId)->groupBy('user_id');
+        $today = now(config('attendance.timezone'))->toDateString();
+
+        $employees = User::where('role', Role::Employee)
+            ->when($userId, fn ($q) => $q->where('id', $userId))
+            ->orderBy('name')
+            ->get();
+
+        $rows = [];
+
+        foreach ($employees as $employee) {
+            $joined = $employee->created_at->timezone(config('attendance.timezone'))->toDateString();
+
+            foreach ($this->getCalendar($employee, $month, $records->get($employee->id, new Collection)) as $day) {
+                // Skip future days and days before joining.
+                if ($day['status'] === null || $day['date'] > $today || (! $day['record'] && $day['date'] < $joined)) {
+                    continue;
+                }
+
+                $rows[] = $day + ['employee' => $employee];
+            }
+        }
+
+        return ['filename' => "attendance-{$month->format('Y-m')}.csv", 'rows' => $rows];
+    }
+
+    private function monthFrom(array $filters): CarbonImmutable
+    {
+        $tz = config('attendance.timezone');
+
+        return isset($filters['month'])
+            ? CarbonImmutable::createFromFormat('Y-m', $filters['month'], $tz)->startOfMonth()
+            : CarbonImmutable::now($tz)->startOfMonth();
+    }
+
+    /** @return Collection<int, Attendance> */
+    private function monthRecords(CarbonImmutable $month, ?int $userId): Collection
+    {
+        return Attendance::with('user:id,name,employee_code,shift_start,shift_end')
+            ->where('date', '>=', $month->toDateString())
+            ->where('date', '<', $month->addMonth()->toDateString())
+            ->when($userId, fn ($q) => $q->where('user_id', $userId))
+            ->orderByDesc('date')
+            ->orderBy('check_in_at')
+            ->get();
+    }
+
+    /**
+     * Every day of the month for one employee.
+     *
+     * @param  Collection<int, Attendance>  $records
+     * @return list<array{date: string, day: int, status: ?string, label: ?string, record: ?Attendance}>
+     */
+    private function getCalendar(User $employee, CarbonImmutable $month, Collection $records): array
+    {
+        $tz = config('attendance.timezone');
+        $today = CarbonImmutable::now($tz)->toDateString();
+        $joined = $employee->created_at->timezone($tz)->toDateString();
+        $last = $month->endOfMonth();
+
+        $byDate = $records->keyBy(fn (Attendance $a) => $a->date->toDateString());
+        $holidays = Holiday::whereDate('date', '>=', $month->toDateString())
+            ->whereDate('date', '<=', $last->toDateString())
+            ->get()
+            ->keyBy(fn (Holiday $h) => $h->date->toDateString());
+        $leaves = $employee->leaves()->overlapping($month, $last)->get();
+
+        $days = [];
+
+        for ($day = $month; $day->lte($last); $day = $day->addDay()) {
+            $date = $day->toDateString();
+            $record = $byDate->get($date);
+            $holiday = $holidays->get($date);
+            $leave = $leaves->first(fn (Leave $l) => $l->start_date->toDateString() <= $date && $l->end_date->toDateString() >= $date);
+
+            // A record wins over time off.
+            $status = match (true) {
+                $record !== null => $record->late_minutes > 0 ? 'late' : 'present',
+                $holiday !== null => 'holiday',
+                $leave !== null => 'leave',
+                ! $employee->worksOn($day) => 'off',
+                $date < $today && $date >= $joined => 'absent',
+                default => null,
+            };
+
+            $days[] = [
+                'date' => $date,
+                'day' => $day->day,
+                'status' => $status,
+                'label' => match ($status) {
+                    'holiday' => $holiday->name,
+                    'leave' => $leave->note,
+                    default => null,
+                },
+                'record' => $record,
+            ];
+        }
+
+        return $days;
     }
 
     /** Add attendance by hand, e.g. when the office Wi-Fi was down. */
