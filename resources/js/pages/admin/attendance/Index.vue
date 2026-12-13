@@ -62,7 +62,7 @@ const openForm = (row: AttendanceRow | null) => {
 
             <AttendanceSummaryTable :summary="summary" />
             <AttendanceCalendar v-if="calendar.length" :days="calendar" />
-            <AttendanceTable :records="records" :month-name="monthName" @edit="openForm" />
+            <AttendanceTable :records="records" :month-name="filters.date ?? monthName" @edit="openForm" />
         </div>
 
         <AttendanceFormDialog v-model:open="open" :record="editing" :employees="employees" :default-user-id="filters.user_id" />
