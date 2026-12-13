@@ -43,6 +43,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('networks', OfficeNetworkController::class)->only(['index', 'store', 'update', 'destroy']);
 
         Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
+        Route::get('attendance/export', [AttendanceController::class, 'export'])->name('attendance.export');
         Route::post('attendance', [AttendanceController::class, 'store'])->name('attendance.store');
         Route::put('attendance/{attendance}', [AttendanceController::class, 'update'])->name('attendance.update');
 

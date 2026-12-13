@@ -148,19 +148,10 @@ class AttendanceService
      */
     public function getListings(array $filters): array
     {
-        $tz = config('attendance.timezone');
-        $month = isset($filters['month'])
-            ? CarbonImmutable::createFromFormat('Y-m', $filters['month'], $tz)->startOfMonth()
-            : CarbonImmutable::now($tz)->startOfMonth();
+        $month = $this->monthFrom($filters);
         $userId = $filters['user_id'] ?? null;
-
-        $records = Attendance::with('user:id,name,employee_code,shift_start,shift_end')
-            ->where('date', '>=', $month->toDateString())
-            ->where('date', '<', $month->addMonth()->toDateString())
-            ->when($userId, fn ($q) => $q->where('user_id', $userId))
-            ->orderByDesc('date')
-            ->orderBy('check_in_at')
-            ->get();
+        $records = $this->monthRecords($month, $userId);
+        $chosen = $userId ? User::where('role', Role::Employee)->find($userId) : null;
 
         $employees = User::where('role', Role::Employee)->orderBy('name')->get(['id', 'name', 'employee_code']);
 
@@ -180,24 +171,75 @@ class AttendanceService
             'employees' => $employees,
             'summary' => $summary,
             'records' => $records,
-            'calendar' => $this->getCalendar($userId, $month, $records),
+            'calendar' => $chosen ? $this->getCalendar($chosen, $month, $records) : [],
         ];
     }
 
     /**
-     * Every day of the month for one employee; empty when no employee is chosen.
+     * The month as one row per employee per day, up to today, for the CSV file.
+     *
+     * @param  array{month?: ?string, user_id?: ?int}  $filters
+     * @return array{filename: string, rows: list<array<string, mixed>>}
+     */
+    public function getExport(array $filters): array
+    {
+        $month = $this->monthFrom($filters);
+        $userId = $filters['user_id'] ?? null;
+        $records = $this->monthRecords($month, $userId)->groupBy('user_id');
+        $today = now(config('attendance.timezone'))->toDateString();
+
+        $employees = User::where('role', Role::Employee)
+            ->when($userId, fn ($q) => $q->where('id', $userId))
+            ->orderBy('name')
+            ->get();
+
+        $rows = [];
+
+        foreach ($employees as $employee) {
+            $joined = $employee->created_at->timezone(config('attendance.timezone'))->toDateString();
+
+            foreach ($this->getCalendar($employee, $month, $records->get($employee->id, new Collection)) as $day) {
+                // Skip future days and days before joining.
+                if ($day['status'] === null || $day['date'] > $today || (! $day['record'] && $day['date'] < $joined)) {
+                    continue;
+                }
+
+                $rows[] = $day + ['employee' => $employee];
+            }
+        }
+
+        return ['filename' => "attendance-{$month->format('Y-m')}.csv", 'rows' => $rows];
+    }
+
+    private function monthFrom(array $filters): CarbonImmutable
+    {
+        $tz = config('attendance.timezone');
+
+        return isset($filters['month'])
+            ? CarbonImmutable::createFromFormat('Y-m', $filters['month'], $tz)->startOfMonth()
+            : CarbonImmutable::now($tz)->startOfMonth();
+    }
+
+    /** @return Collection<int, Attendance> */
+    private function monthRecords(CarbonImmutable $month, ?int $userId): Collection
+    {
+        return Attendance::with('user:id,name,employee_code,shift_start,shift_end')
+            ->where('date', '>=', $month->toDateString())
+            ->where('date', '<', $month->addMonth()->toDateString())
+            ->when($userId, fn ($q) => $q->where('user_id', $userId))
+            ->orderByDesc('date')
+            ->orderBy('check_in_at')
+            ->get();
+    }
+
+    /**
+     * Every day of the month for one employee.
      *
      * @param  Collection<int, Attendance>  $records
      * @return list<array{date: string, day: int, status: ?string, label: ?string, record: ?Attendance}>
      */
-    private function getCalendar(?int $userId, CarbonImmutable $month, Collection $records): array
+    private function getCalendar(User $employee, CarbonImmutable $month, Collection $records): array
     {
-        $employee = $userId ? User::where('role', Role::Employee)->find($userId) : null;
-
-        if (! $employee) {
-            return [];
-        }
-
         $tz = config('attendance.timezone');
         $today = CarbonImmutable::now($tz)->toDateString();
         $joined = $employee->created_at->timezone($tz)->toDateString();
