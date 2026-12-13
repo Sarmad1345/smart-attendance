@@ -36,5 +36,6 @@ export interface CalendarDay {
 
 export interface AttendanceFilters {
     month: string;
+    date: string | null;
     user_id: number | null;
 }

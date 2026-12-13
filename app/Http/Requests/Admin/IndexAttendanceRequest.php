@@ -10,6 +10,7 @@ class IndexAttendanceRequest extends FormRequest
     {
         return [
             'month' => ['nullable', 'date_format:Y-m'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
             'user_id' => ['nullable', 'integer'],
         ];
     }
