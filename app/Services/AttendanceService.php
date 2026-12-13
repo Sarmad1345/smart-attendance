@@ -148,7 +148,8 @@ class AttendanceService
      */
     public function getListings(array $filters): array
     {
-        $month = $this->monthFrom($filters);
+        $date = $filters['date'] ?? null;
+        $month = $this->monthFrom($date ? ['month' => substr($date, 0, 7)] : $filters);
         $userId = $filters['user_id'] ?? null;
         $records = $this->monthRecords($month, $userId);
         $chosen = $userId ? User::where('role', Role::Employee)->find($userId) : null;
@@ -165,12 +166,12 @@ class AttendanceService
             ->values();
 
         return [
-            'filters' => ['month' => $month->format('Y-m'), 'user_id' => $userId],
+            'filters' => ['month' => $month->format('Y-m'), 'date' => $date, 'user_id' => $userId],
             'monthName' => $month->format('F Y'),
             'officeHours' => Attendance::officeHoursLabel(),
             'employees' => $employees,
             'summary' => $summary,
-            'records' => $records,
+            'records' => $date ? $records->filter(fn (Attendance $a) => $a->date->toDateString() === $date)->values() : $records,
             'calendar' => $chosen ? $this->getCalendar($chosen, $month, $records) : [],
         ];
     }
