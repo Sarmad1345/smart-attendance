@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-vue-next';
 
-export interface Auth {
+interface Auth {
     user: User;
 }
 
@@ -13,27 +13,18 @@ export interface NavItem {
     title: string;
     href: string;
     icon?: LucideIcon;
-    isActive?: boolean;
 }
 
 export interface SharedData {
     name: string;
-    quote: { message: string; author: string };
     auth: Auth;
     flash: {
         success: string | null;
         installCommand: string | null;
     };
-    ziggy: {
-        location: string;
-        url: string;
-        port: null | number;
-        defaults: Record<string, unknown>;
-        routes: Record<string, string>;
-    };
 }
 
-export type Role = 'admin' | 'employee';
+type Role = 'admin' | 'employee';
 
 export interface User {
     id: number;
@@ -41,10 +32,6 @@ export interface User {
     email: string;
     role: Role;
     employee_code: string | null;
-    avatar?: string;
-    email_verified_at: string | null;
-    created_at: string;
-    updated_at: string;
 }
 
 export interface PaginatorLink {
@@ -56,8 +43,6 @@ export interface PaginatorLink {
 export interface Paginated<T> {
     data: T[];
     links: PaginatorLink[];
-    from: number | null;
-    to: number | null;
     total: number;
 }
 
@@ -68,5 +53,3 @@ export interface AdminContact {
     whatsapp: string | null;
     note: string | null;
 }
-
-export type BreadcrumbItemType = BreadcrumbItem;
