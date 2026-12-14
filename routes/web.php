@@ -28,7 +28,7 @@ Route::get('agent/checkin.ps1', [EnrollController::class, 'checkinScript'])->nam
 // Public setup guide so anyone can read onboarding steps or test server connectivity before logging in.
 Route::get('docs', DocsController::class)->name('docs');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware('auth')->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::middleware(EnsureUserIsAdmin::class)->prefix('admin')->name('admin.')->group(function () {
