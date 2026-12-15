@@ -6,11 +6,19 @@ defineProps<{
     value: string | number;
     icon: Component;
     tone?: 'neutral' | 'good' | 'warn' | 'bad';
+    clickable?: boolean;
+    active?: boolean;
 }>();
 </script>
 
 <template>
-    <div class="rounded-xl border border-sidebar-border/70 p-5 dark:border-sidebar-border">
+    <div
+        class="rounded-xl border border-sidebar-border/70 p-5 transition-colors dark:border-sidebar-border"
+        :class="{
+            'cursor-pointer hover:bg-muted/40': clickable,
+            'ring-2 ring-primary': active,
+        }"
+    >
         <div class="flex items-center justify-between text-sm text-muted-foreground">
             <span>{{ label }}</span>
             <component :is="icon" class="h-4 w-4" />
