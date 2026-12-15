@@ -1,15 +1,27 @@
 <script setup lang="ts">
 import NativeSelect from '@/components/NativeSelect.vue';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { type AttendanceFilters, type EmployeeOption } from '@/types';
 import { router } from '@inertiajs/vue3';
-import { reactive, watch } from 'vue';
+import { reactive, ref, watch } from 'vue';
 
 const props = defineProps<{ filters: AttendanceFilters; employees: EmployeeOption[] }>();
 
 const current = reactive({ month: props.filters.month, date: props.filters.date ?? '', user_id: props.filters.user_id });
+const mode = ref<'month' | 'day'>(props.filters.date ? 'day' : 'month');
+
+const setMode = (next: 'month' | 'day') => {
+    mode.value = next;
+    if (next === 'month') {
+        current.date = '';
+        return;
+    }
+    if (!current.date) {
+        const today = new Date().toLocaleDateString('en-CA');
+        current.date = today.startsWith(current.month) ? today : `${current.month}-01`;
+    }
+};
 
 const pickMonth = (value: string | number) => {
     current.month = String(value);
@@ -34,8 +46,29 @@ watch(current, () => {
 <template>
     <div class="flex flex-wrap items-end gap-3">
         <div class="grid gap-1">
-            <Label for="month">Month</Label>
+            <div class="flex items-center justify-between gap-2">
+                <Label :for="mode === 'month' ? 'month' : 'date'">{{ mode === 'month' ? 'Month' : 'Date' }}</Label>
+                <div class="inline-flex rounded-md border bg-muted p-0.5 text-xs">
+                    <button
+                        type="button"
+                        class="rounded px-2 py-0.5 transition-colors"
+                        :class="mode === 'month' ? 'bg-background font-medium text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+                        @click="setMode('month')"
+                    >
+                        Month
+                    </button>
+                    <button
+                        type="button"
+                        class="rounded px-2 py-0.5 transition-colors"
+                        :class="mode === 'day' ? 'bg-background font-medium text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+                        @click="setMode('day')"
+                    >
+                        Day
+                    </button>
+                </div>
+            </div>
             <Input
+                v-if="mode === 'month'"
                 id="month"
                 :model-value="current.month"
                 type="month"
@@ -43,10 +76,8 @@ watch(current, () => {
                 @update:model-value="pickMonth"
                 @click="openPicker"
             />
-        </div>
-        <div class="grid gap-1">
-            <Label for="date">Date</Label>
             <Input
+                v-else
                 id="date"
                 :model-value="current.date"
                 type="date"
@@ -55,7 +86,6 @@ watch(current, () => {
                 @click="openPicker"
             />
         </div>
-        <Button v-if="current.date" variant="ghost" @click="current.date = ''">All dates</Button>
         <div class="grid gap-1">
             <Label for="employee">Employee</Label>
             <NativeSelect id="employee" v-model="current.user_id" class="w-56">
