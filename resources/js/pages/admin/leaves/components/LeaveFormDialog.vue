@@ -12,7 +12,7 @@ import { watch } from 'vue';
 const open = defineModel<boolean>('open', { required: true });
 
 // The leave being edited; null means a new one.
-const props = defineProps<{ leave: LeaveRow | null; employees: EmployeeOption[] }>();
+const props = defineProps<{ leave: LeaveRow | null; employees: EmployeeOption[]; defaultUserId?: number | null }>();
 
 const form = useForm({ user_id: null as number | null, start_date: '', end_date: '', note: '' });
 
@@ -21,7 +21,7 @@ watch(open, (isOpen) => {
     const leave = props.leave;
     const today = new Date().toLocaleDateString('en-CA');
     form.clearErrors();
-    form.user_id = leave?.user_id ?? null;
+    form.user_id = leave?.user_id ?? props.defaultUserId ?? null;
     form.start_date = leave?.start_date ?? today;
     form.end_date = leave?.end_date ?? today;
     form.note = leave?.note ?? '';

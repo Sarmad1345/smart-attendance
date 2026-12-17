@@ -15,13 +15,17 @@ class AdminDashboardResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $tz = config('attendance.timezone');
         $attendance = $this->attendances->first();
 
         return [
             'id' => $this->id,
             'name' => $this->name,
             'employee_code' => $this->employee_code,
-            'check_in' => $attendance?->check_in_at->timezone(config('attendance.timezone'))->format('h:i A'),
+            'status' => $this->today_status,
+            'status_label' => $this->today_status_label,
+            'check_in' => $attendance?->check_in_at->timezone($tz)->format('h:i A'),
+            'check_out' => $attendance?->check_out_at?->timezone($tz)->format('h:i A'),
             'late_minutes' => $attendance?->late_minutes ?? 0,
         ];
     }

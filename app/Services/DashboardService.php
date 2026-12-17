@@ -28,11 +28,30 @@ class DashboardService
         $present = $employees->filter(fn (User $u) => $u->attendances->isNotEmpty());
 
         $today = now($tz);
-        $isHoliday = Holiday::onDate($today)->exists();
-        $onLeave = Leave::covering($today)->pluck('user_id');
-        $absent = $isHoliday ? 0 : $employees
-            ->reject(fn (User $u) => $present->contains($u) || ! $u->worksOn($today) || $onLeave->contains($u->id))
-            ->count();
+        $holiday = Holiday::onDate($today)->first();
+        $leaves = Leave::covering($today)->get()->keyBy('user_id');
+
+        $employees->each(function (User $u) use ($today, $holiday, $leaves) {
+            $attendance = $u->attendances->first();
+            $leave = $leaves->get($u->id);
+
+            $status = match (true) {
+                $attendance !== null => $attendance->late_minutes > 0 ? 'late' : 'present',
+                $holiday !== null => 'holiday',
+                $leave !== null => 'leave',
+                ! $u->worksOn($today) => 'off',
+                default => 'absent',
+            };
+
+            $u->setAttribute('today_status', $status);
+            $u->setAttribute('today_status_label', match ($status) {
+                'holiday' => $holiday->name,
+                'leave' => $leave->note,
+                default => null,
+            });
+        });
+
+        $absent = $employees->where('today_status', 'absent')->count();
 
         return [
             'today' => now($tz)->format('l, d M Y'),
